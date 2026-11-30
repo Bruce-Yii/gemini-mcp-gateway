@@ -788,50 +788,68 @@ export async function callAnalyzer(input, options = {}) {
   const model = options.model ?? process.env.ANALYZER_MODEL ?? 'hy4-flash-free';
   const apiKey = options.apiKey ?? process.env.ANALYZER_API_KEY ?? '';
   const fetchImpl = options.fetchImpl ?? fetch;
-  let response;
+
+  // The free model occasionally returns truncated / non-JSON output (usually when
+  // it over-produces issues). One compact retry turns that flake into a usable
+  // passive artifact instead of a hard "parse_failed" closure block; a second
+  // failure still throws so a genuinely broken endpoint surfaces honestly.
+  const REPAIR =
+    'Your previous answer was truncated or not valid JSON. Answer again with ONLY a compact JSON object: ' +
+    '{"schema":"analyzer-output.v1","summary":"...","issues":[...],"ignored":[...]}. ' +
+    'Return at most 2 issues, keep every string under 400 characters, no markdown, no prose.';
+
+  const attempt = async ({ extraMessages = [], maxTokens = 7000 } = {}) => {
+    let response;
+    try {
+      response = await fetchImpl(analyzerEndpoint(base), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+          'x-opencode-session': randomUUID(),
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          max_tokens: maxTokens,
+          reasoning_effort: 'none',
+          messages: [...analyzerPrompt(input), ...extraMessages],
+        }),
+      });
+    } catch (error) {
+      throw new AnalyzerCallError('call_failed', `analyzer request failed: ${error?.message ?? String(error)}`, { cause: error });
+    }
+    if (!response.ok) {
+      const text = await response.text();
+      throw new AnalyzerCallError('http_error', `analyzer HTTP ${response.status}: ${text.slice(0, 500)}`);
+    }
+    let body;
+    try {
+      body = await response.json();
+    } catch (error) {
+      throw new AnalyzerCallError('parse_failed', `analyzer response is not JSON: ${error?.message ?? String(error)}`, { cause: error });
+    }
+    const content = body?.choices?.[0]?.message?.content ?? body?.choices?.[0]?.message?.reasoning_content ?? '';
+    const jsonStart = content.indexOf('{');
+    const jsonEnd = content.lastIndexOf('}');
+    if (jsonStart < 0 || jsonEnd <= jsonStart) {
+      throw new AnalyzerCallError('parse_failed', `analyzer returned no JSON: ${JSON.stringify(body).slice(0, 800)}`);
+    }
+    try {
+      return JSON.parse(content.slice(jsonStart, jsonEnd + 1));
+    } catch (error) {
+      throw new AnalyzerCallError('parse_failed', `analyzer JSON did not parse: ${error?.message ?? String(error)}`, { cause: error });
+    }
+  };
+
   try {
-    response = await fetchImpl(analyzerEndpoint(base), {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-        'x-opencode-session': randomUUID(),
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        max_tokens: 7000,
-        reasoning_effort: 'none',
-        messages: analyzerPrompt(input),
-      }),
-    });
+    return await attempt();
   } catch (error) {
-    throw new AnalyzerCallError('call_failed', `analyzer request failed: ${error?.message ?? String(error)}`, { cause: error });
-  }
-  if (!response.ok) {
-    const text = await response.text();
-    throw new AnalyzerCallError('http_error', `analyzer HTTP ${response.status}: ${text.slice(0, 500)}`);
-  }
-  let body;
-  try {
-    body = await response.json();
-  } catch (error) {
-    throw new AnalyzerCallError('parse_failed', `analyzer response is not JSON: ${error?.message ?? String(error)}`, { cause: error });
-  }
-  const content = body?.choices?.[0]?.message?.content ?? body?.choices?.[0]?.message?.reasoning_content ?? '';
-  const start = content.indexOf('{');
-  const end = content.lastIndexOf('}');
-  if (start < 0 || end <= start) {
-    throw new AnalyzerCallError('parse_failed', `analyzer returned no JSON: ${JSON.stringify(body).slice(0, 800)}`);
-  }
-  try {
-    return JSON.parse(content.slice(start, end + 1));
-  } catch (error) {
-    throw new AnalyzerCallError('parse_failed', `analyzer JSON did not parse: ${error?.message ?? String(error)}`, { cause: error });
+    if (!(error instanceof AnalyzerCallError) || error.code !== 'parse_failed') throw error;
+    return attempt({ extraMessages: [{ role: 'user', content: REPAIR }], maxTokens: 4000 });
   }
 }
 
-/** Recognized values for the CLI dimension filters (closed sets). */
 export const FILTER_PLATFORMS = Object.freeze(['gemini', 'chatgpt', 'claude']);
 export const FILTER_EVAL_MODES = Object.freeze(['active', 'passive']);
 
