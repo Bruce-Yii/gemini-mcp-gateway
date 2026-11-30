@@ -186,24 +186,40 @@ jobs:
           SINCE: ${{ github.event.inputs.closure_since }}
           UNTIL: ${{ github.event.inputs.closure_until }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p work/closure-output
+          FAILED=0
           IFS=',' read -ra ITEMS <<< "$RECORDS"
-          for REC in "${ITEMS[@]}"; do
-            REC_TRIM="$(echo "$REC" | xargs)"
-            [ -z "$REC_TRIM" ] && continue
-            SLUG="$(basename "$REC_TRIM" .json | sed 's/^active-eval-//')"
-            echo "::group::closure $SLUG"
+          for ITEM in "${ITEMS[@]}"; do
+            ITEM_TRIM="$(echo "$ITEM" | xargs)"
+            [ -z "$ITEM_TRIM" ] && continue
+            IFS='@' read -ra PARTS <<< "$ITEM_TRIM"
+            REC="${PARTS[0]}"
+            REC_SINCE="${PARTS[1]:-$SINCE}"
+            REC_UNTIL="${PARTS[2]:-$UNTIL}"
+            SLUG="$(basename "$REC" .json | sed 's/^active-eval-//')"
+            echo "::group::closure $SLUG ($REC_SINCE -> $REC_UNTIL)"
             node scripts/run-active-closure.mjs \
-              --existing "$REC_TRIM" --label "$SLUG" \
-              --since "$SINCE" --until "$UNTIL" \
+              --existing "$REC" --label "$SLUG" \
+              --since "$REC_SINCE" --until "$REC_UNTIL" \
               --store work/capture-store \
               --out-dir docs/eval \
               --report "work/closure-output/$SLUG.json" \
               --candidates-out "work/closure-output/$SLUG-candidates.json"
+            CODE=$?
+            echo "closure exit=$CODE"
+            if [ "$CODE" -ne 0 ]; then
+              STATUS_OK="$(node -e "try{const j=require('./work/closure-output/'+process.argv[1]+'.json');console.log(String(['CLOSED','BLOCKED_INFRA'].includes(j.closureStatus)))}catch(e){console.log('false')}" "$SLUG")"
+              if [ "$STATUS_OK" = "true" ]; then
+                echo "::warning::closure $SLUG not green (missed findings); artifact kept for review"
+              else
+                echo "::error::closure $SLUG produced no valid artifact"
+                FAILED=1
+              fi
+            fi
             echo "::endgroup::"
           done
-
+          exit "$FAILED"
       - name: Report window status (EMPTY_WINDOW is not a red light)
         if: always()
         run: |

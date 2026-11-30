@@ -349,7 +349,13 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     return 2;
   }
   const dateLabel = options.date || window.from.slice(0, 10);
-  const labelSuffix = str(options.label).trim() ? `-${str(options.label).trim()}` : '';
+  const rawLabel = str(options.label).trim();
+  // Labels already carry the date (e.g. 2026-11-25-chatgpt-gateway-gate5); do not
+  // prepend the window date again or compare output becomes
+  // "active-passive-2026-11-25-2026-11-25-...".
+  const labelSuffix = rawLabel
+    ? (rawLabel.startsWith(dateLabel) ? '-' + rawLabel.slice(dateLabel.length).replace(/^-/, '') : '-' + rawLabel)
+    : '';
   const outDir = options.outDir;
   const workDir = options.workDir || join('work', 'active-closure', dateLabel);
   const candidatesOut = options.candidatesOut || join('work', 'candidates-updated.json');
