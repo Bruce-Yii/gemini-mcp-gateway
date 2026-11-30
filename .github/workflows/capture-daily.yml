@@ -93,7 +93,7 @@ jobs:
           OVERRIDE="${{ github.event.inputs.sync_retain_minutes }}"
           if [ -n "$OVERRIDE" ] && [ "$OVERRIDE" != "0" ]; then RETAIN="$OVERRIDE"; fi
           if [ "${{ github.event.schedule }}" = "7 * * * *" ]; then RETAIN=1440; fi
-          node scripts/sync-captures.mjs --dir work/capture-store --retain-minutes "$RETAIN" --json
+          node scripts/sync-captures.mjs --dir work/capture-store --retain-minutes "$RETAIN" --max-fetch 2000 --json
       - name: Save capture store
         if: always()
         uses: actions/cache/save@v4
@@ -331,6 +331,7 @@ jobs:
             work/weekly
             docs/eval/weekly-*.md
           retention-days: 30
+
 
 
 
