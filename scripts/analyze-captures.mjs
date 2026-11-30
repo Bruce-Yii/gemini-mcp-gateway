@@ -131,10 +131,38 @@ function shapeOf(value) {
 }
 
 /**
+ * Unwrap the standard MCP tool-result envelope: `{result:{content:[{type:'text',
+ * text:'<json>'}...]}}`. The gateway (correctly) returns a text block whose body
+ * is JSON, so a naive `JSON.parse(raw)` of the wire body yields an outer object
+ * whose payload is an escaped string — the outline then looks empty/meaningless
+ * and older code flagged complete bodies as `parseError:true`. Returns the inner
+ * value plus how it was found, or null when there is no such envelope.
+ */
+function unwrapMcpTextResult(parsed) {
+  const blocks = parsed?.result?.content ?? parsed?.content;
+  if (!Array.isArray(blocks)) return null;
+  for (const block of blocks) {
+    if (!block || typeof block !== 'object') continue;
+    if (typeof block.text !== 'string' || !block.text.trim()) continue;
+    try {
+      return { value: JSON.parse(block.text), via: 'result.content[0].text' };
+    } catch {
+      // A plain-text block is still a valid result; no parse error to report.
+      continue;
+    }
+  }
+  return null;
+}
+
+/**
  * Bounded preview of the captured success response body plus its parsed
  * outline. Parse failures keep only the preview (no inference from a partial
  * body). `preview` is capped at MAX_RESPONSE_PREVIEW characters and carries the
  * existing explicit truncation marker, so it is never a silent cut.
+ *
+ * `parseError` is set only when NEITHER the wire body nor a standard
+ * `result.content[0].text` JSON block parses — a double-wrapped but complete
+ * body must not be reported as a parse failure.
  */
 function responsePreviewOf(envelope) {
   const raw = envelope?.response?.raw;
@@ -145,6 +173,10 @@ function responsePreviewOf(envelope) {
   const preview = truncate(redactAnalyzerText(original), MAX_RESPONSE_PREVIEW);
   let parsed;
   try { parsed = JSON.parse(original); } catch { return { preview, parseError: true }; }
+  const unwrapped = unwrapMcpTextResult(parsed);
+  if (unwrapped) {
+    return { preview, unwrappedVia: unwrapped.via, ...(shapeOf(unwrapped.value) ?? {}) };
+  }
   return { preview, ...(shapeOf(parsed) ?? {}) };
 }
 
