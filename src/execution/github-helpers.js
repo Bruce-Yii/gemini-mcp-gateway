@@ -799,6 +799,72 @@ export async function githubActionsListWorkflowJobs(opts = {}) {
 }
 
 /**
+ * BC-016 · actual container-cleanup noise lines appended to GitHub Actions job
+ * logs. Matching is conservative and applied ONLY to the log tail, so a real
+ * error line that merely mentions cleanup is never removed.
+ */
+export const JOB_LOG_CLEANUP_PATTERNS = Object.freeze([
+  /^##\[group\]post job cleanup\.?$/i,
+  /^##\[group\]cleaning up orphan processes\.?/i,
+  /^cleaning up orphan processes\.?/i,
+  /^post job cleanup\.?$/i,
+  /^##\[endgroup\]$/i,
+  /^cleaning up runner temp(?: directory)?\.?/i,
+  /^cleaning up container(?:s)?\.?/i,
+  /^stopping container(?:s)?\.?/i,
+  /^removing container(?:s)?\.?/i,
+  /^deleting container(?:s)?\.?/i,
+  /^pruning volume(?:s)?\.?/i,
+  /^waiting for all containers to exit\.?/i,
+  /^\.?\/?(?:usr\/local\/)?(?:bin\/)?docker-entrypoint(?:\.sh)?.*$/i,
+  /^##\[group\]run \.\/(?:docker-entrypoint|entrypoint)(?:\.sh)?$/i,
+  /^##\[command\]docker/i,
+  /^start container .* to host\.?$/i,
+  /^stop container .*\.?$/i,
+]);
+
+const ISO_LOG_PREFIX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s+/;
+
+function jobLogLineIsCleanupNoise(rawLine) {
+  const line = String(rawLine ?? '').replace(ISO_LOG_PREFIX, '').trim();
+  if (line === '') return true;
+  return JOB_LOG_CLEANUP_PATTERNS.some((re) => re.test(line));
+}
+
+/**
+ * BC-016 · strip TRAILING GitHub Actions container-cleanup noise from job logs.
+ *
+ * The captured window2 failure showed `get_job_logs` returning huge trailing
+ * blocks of "Cleaning up orphan processes" / "./docker-entrypoint" / "Post job
+ * cleanup" lines, burying the real failure context. We only trim the tail:
+ * as soon as a non-noise line is found from the end, everything above it is
+ * preserved byte-for-byte (including any earlier line that happens to match a
+ * cleanup pattern). Never throws.
+ *
+ * @returns {{text:string, removedLines:number, cleaned:boolean, allNoise:boolean}}
+ */
+export function cleanJobLogText(text) {
+  if (typeof text !== 'string') return { text: '', removedLines: 0, cleaned: false, allNoise: false };
+  const hadTrailingNewline = /\r?\n$/.test(text);
+  const lines = text.split(/\r?\n/);
+  // A trailing newline yields one final '' line; ignore it for counting.
+  const lastContentIndex = hadTrailingNewline ? lines.length - 2 : lines.length - 1;
+  let cut = lastContentIndex;
+  while (cut >= 0 && jobLogLineIsCleanupNoise(lines[cut])) cut -= 1;
+  const removed = Math.max(0, lastContentIndex - cut);
+  if (removed === 0) return { text, removedLines: 0, cleaned: false, allNoise: false };
+  const kept = lines.slice(0, cut + 1);
+  // Drop trailing blank lines left behind by the removed block.
+  while (kept.length > 0 && String(kept[kept.length - 1]).trim() === '') kept.pop();
+  return {
+    text: kept.join('\n'),
+    removedLines: removed,
+    cleaned: true,
+    allNoise: kept.length === 0,
+  };
+}
+
+/**
  * GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs — job log text.
  *
  * Online evidence (2026-11-23 ChatGPT read-only test): this endpoint returns
@@ -808,6 +874,9 @@ export async function githubActionsListWorkflowJobs(opts = {}) {
  * Authorization header and with a generic `Accept: * / *` (spelling without the
  * space in code). `redirect:'follow'` handles that in a real fetch, and fakes
  * can supply a 302 response carrying a `Location` header.
+ *
+ * BC-016: trailing container-cleanup noise is removed from `text` (the real
+ * failure context is kept); `filteredLines`/`filtered` report the trim.
  */
 export async function githubActionsGetJobLogs(opts = {}) {
   const { fetch: doFetch, env, owner, repo } = opts;
@@ -833,7 +902,420 @@ export async function githubActionsGetJobLogs(opts = {}) {
     maxBytes: opts.maxBytes,
   });
   if (!res.ok) return actionsOutcome(res.ok, res.status, { text: null, truncated: res.truncated, error: res.error });
-  return actionsOutcome(true, res.status, { text: res.text, truncated: res.truncated });
+  // BC-016: keep the real failure context, drop only the trailing container
+  // cleanup block. `text` stays a plain log string for existing consumers.
+  const cleaned = cleanJobLogText(res.text ?? '');
+  return actionsOutcome(true, res.status, {
+    text: cleaned.text,
+    truncated: res.truncated,
+    ...(cleaned.cleaned ? { filteredLines: cleaned.removedLines, filtered: 'trailing-container-cleanup' } : {}),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// BC-021 · whole-repo grep over the GitHub Git Tree REST API (read-only)
+//
+// The 2026-11-24 ChatGPT T0 window used `github__search_code`, got
+// `incomplete_results:true` + `total_count:0` twice, then fell back to
+// recursive directory listing and burned the 50-call budget before finishing a
+// single repo-wide symbol search. This helper fixes the root cause:
+//   1. ONE call to `GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1`
+//      returns every path in the repo (no pagination, no directory walk);
+//   2. lock files / build-output / vendor directories are excluded by default;
+//   3. candidate files are fetched concurrently through the SAME GitHub REST
+//      token path as the Actions helpers, capped by the remaining tool budget;
+//   4. the result says exactly whether `limit` / `maxFiles` / the tree listing
+//      truncated it, and never turns a network error into an empty match list.
+//
+// Everything is injected (`fetch`, `env`) so the helper is offline-testable;
+// the token is read from GITHUB_TOKEN and never returned in the payload.
+// ---------------------------------------------------------------------------
+
+export const REPO_GREP_DEFAULT_EXCLUDES = Object.freeze([
+  // Build output / dependency directories.
+  'node_modules', '.git', '.hg', '.svn', 'dist', 'build', 'out', 'coverage',
+  '.next', '.nuxt', '.svelte-kit', '.cache', '.parcel-cache', '.turbo', '.vercel',
+  'vendor', 'Pods', 'DerivedData', '__pycache__', '.pytest_cache', '.mypy_cache',
+  'target', 'tmp', '.tmp',
+  // Lock files.
+  'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml',
+  'bun.lockb', 'Gemfile.lock', 'Cargo.lock', 'poetry.lock', 'composer.lock',
+  'Pipfile.lock', '*.lock',
+  // Generated / minified / binary-ish artifacts.
+  '*.min.js', '*.min.css', '*.map',
+  '*.png', '*.jpg', '*.jpeg', '*.gif', '*.webp', '*.ico', '*.bmp', '*.pdf',
+  '*.zip', '*.gz', '*.tgz', '*.tar', '*.rar', '*.7z',
+  '*.woff', '*.woff2', '*.ttf', '*.otf', '*.eot',
+  '*.mp3', '*.mp4', '*.mov', '*.avi', '*.wav',
+  '*.wasm', '*.node', '*.so', '*.dylib', '*.dll', '*.exe', '*.class', '*.jar',
+]);
+
+const DEFAULT_REPO_GREP_MAX_FILES = 30;
+const DEFAULT_REPO_GREP_CONCURRENCY = 6;
+const DEFAULT_REPO_GREP_LIMIT = 50;
+const DEFAULT_REPO_GREP_FILE_MAX_BYTES = 512 * 1024;
+const DEFAULT_REPO_GREP_TREE_MAX_BYTES = 8 * 1024 * 1024;
+const REPO_GREP_MAX_CONCURRENCY = 8;
+
+function positiveInt(value, fallback) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+function normalizePatternList(value) {
+  if (value === undefined || value === null) return [];
+  const list = Array.isArray(value) ? value : [value];
+  return list
+    .filter((item) => typeof item === 'string' && item.trim() !== '')
+    .map((item) => item.trim().replace(/\\/g, '/').replace(/^\.\//, ''));
+}
+
+function escapeRegExpChar(ch) {
+  return /[.*+?^${}()|[\]\\]/.test(ch) ? `\\${ch}` : ch;
+}
+
+/**
+ * Translate a small, deterministic glob subset into a RegExp:
+ *   `**` -> any characters (including `/`), `**​/` -> zero or more leading dirs,
+ *   `*` -> any characters except `/`, `?` -> one non-`/` character.
+ * Unsupported syntax is treated literally — never a throw in a read helper.
+ */
+function globToRegExp(glob) {
+  try {
+    const src = String(glob);
+    let out = '';
+    for (let i = 0; i < src.length; i += 1) {
+      const ch = src[i];
+      if (ch === '*') {
+        if (src[i + 1] === '*') {
+          i += 1;
+          if (src[i + 1] === '/') {
+            i += 1;
+            out += '(?:.*/)?';
+          } else {
+            out += '.*';
+          }
+        } else {
+          out += '[^/]*';
+        }
+      } else if (ch === '?') {
+        out += '[^/]';
+      } else {
+        out += escapeRegExpChar(ch);
+      }
+    }
+    return new RegExp(`^${out}$`);
+  } catch (_) {
+    return null;
+  }
+}
+
+/** True when a repo path is excluded by the default/custom exclude patterns. */
+export function isRepoGrepPathExcluded(filePath, excludePatterns = REPO_GREP_DEFAULT_EXCLUDES) {
+  const path = String(filePath ?? '').replace(/\\/g, '/');
+  if (!path) return true;
+  const segments = path.split('/');
+  for (const pattern of Array.isArray(excludePatterns) ? excludePatterns : []) {
+    if (typeof pattern !== 'string' || pattern === '') continue;
+    // Plain name (no glob, no slash): match any path segment — that covers both
+    // directory names (node_modules) and file names (package-lock.json).
+    if (!/[*?/]/.test(pattern)) {
+      if (segments.includes(pattern)) return true;
+      continue;
+    }
+    const re = globToRegExp(pattern);
+    if (!re) continue;
+    if (pattern.includes('/')) {
+      if (re.test(path)) return true;
+      // Also exclude everything under a matching directory prefix.
+      for (let i = 1; i < segments.length; i += 1) {
+        if (re.test(segments.slice(0, i).join('/'))) return true;
+      }
+    } else if (re.test(segments[segments.length - 1])) {
+      // Basename-only globs (`*.lock`, `*.min.js`).
+      return true;
+    }
+  }
+  return false;
+}
+
+/** True when a repo path is allowed by the caller's `include` patterns. */
+export function isRepoGrepPathIncluded(filePath, includePatterns = []) {
+  const patterns = Array.isArray(includePatterns) ? includePatterns : [];
+  if (patterns.length === 0) return true;
+  const path = String(filePath ?? '').replace(/\\/g, '/');
+  if (!path) return false;
+  const base = path.split('/').pop();
+  for (const pattern of patterns) {
+    if (typeof pattern !== 'string' || pattern === '') continue;
+    const re = globToRegExp(pattern);
+    if (!re) continue;
+    if (re.test(path) || (!pattern.includes('/') && re.test(base))) return true;
+  }
+  return false;
+}
+
+/** Read one repo file through the GitHub contents REST API (raw media type). */
+async function readRepoFileText({ fetch: doFetch, token, owner, repo, ref, path, timeoutMs, maxBytes }) {
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  const url = `${GITHUB_API_BASE}/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`;
+  const res = await githubRestGet({
+    fetch: doFetch,
+    url,
+    token,
+    accept: 'application/vnd.github.raw',
+    followAccept: '*/*',
+    timeoutMs,
+    maxBytes,
+  });
+  if (!res.ok) return { ok: false, status: res.status, error: res.error, truncated: res.truncated === true };
+  return { ok: true, status: res.status, text: res.text ?? '', truncated: res.truncated === true };
+}
+
+/**
+ * BC-021 · whole-repo grep using one recursive Git Tree call.
+ *
+ * @param {object}   opts
+ * @param {string}   opts.owner
+ * @param {string}   opts.repo
+ * @param {string|RegExp} opts.pattern
+ * @param {string}   [opts.ref]          branch/tag/sha (default: HEAD)
+ * @param {string}   [opts.flags='i']    regex flags when pattern is a string
+ * @param {string[]} [opts.include]      optional glob allow-list
+ * @param {string[]} [opts.exclude]      EXTRA glob/dir excludes (defaults always apply)
+ * @param {boolean}  [opts.excludeDefaults=true] set false to drop the built-in excludes
+ * @param {number}   [opts.maxFiles]     max candidate files to read (default 30)
+ * @param {number}   [opts.limit]        max matches returned (default 50)
+ * @param {number}   [opts.fileBudget]   remaining per-execute tool-call budget
+ * @param {Function} [opts.fetch]        injected fetch (tests/fakes)
+ * @param {object}   [opts.env]          env containing GITHUB_TOKEN
+ * @returns {Promise<object>} `{ok, matches, filesScanned, filesSkipped, truncated,
+ *   truncatedBy, budget, errors, ...}` on success; `{ok:false, code, status, error}`
+ *   on a locatable failure (never a silent empty result).
+ */
+export async function repoGrepRemote(opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const { owner, repo } = o;
+  const token = resolveToken(o.env);
+  if (!token) {
+    return {
+      ok: false,
+      code: 'GITHUB_TOKEN_MISSING',
+      status: 0,
+      error: 'repoGrep: GITHUB_TOKEN is not configured; the Git Tree repo search needs a read token (pass tools.listTool for the legacy injected path)',
+    };
+  }
+  if (!validRepo(owner, repo)) {
+    return { ok: false, code: 'INVALID_REPO', status: 0, error: 'repoGrep: owner and repo must be non-empty GitHub identifiers' };
+  }
+  if (o.pattern === undefined || o.pattern === null || o.pattern === '') {
+    return { ok: false, code: 'PATTERN_REQUIRED', status: 0, error: 'repoGrep: pattern is required' };
+  }
+  let baseRegex;
+  try {
+    baseRegex = o.pattern instanceof RegExp ? o.pattern : new RegExp(String(o.pattern), o.flags === undefined ? 'i' : String(o.flags));
+  } catch (err) {
+    return { ok: false, code: 'INVALID_PATTERN', status: 0, error: `repoGrep: invalid pattern: ${err && err.message ? err.message : String(err)}` };
+  }
+  const limit = positiveInt(o.limit, DEFAULT_REPO_GREP_LIMIT);
+  const requestedMaxFiles = positiveInt(o.maxFiles, DEFAULT_REPO_GREP_MAX_FILES);
+  const fileBudget = Number.isInteger(o.fileBudget) && o.fileBudget >= 0 ? o.fileBudget : null;
+  const effectiveMaxFiles = fileBudget === null ? requestedMaxFiles : Math.min(requestedMaxFiles, fileBudget);
+  const requestedConcurrency = positiveInt(o.concurrency, DEFAULT_REPO_GREP_CONCURRENCY);
+  const concurrency = Math.max(1, Math.min(requestedConcurrency, REPO_GREP_MAX_CONCURRENCY));
+  const requestedRef = typeof o.ref === 'string' && o.ref.trim() !== '' ? o.ref.trim() : (o.ref === undefined || o.ref === null ? null : String(o.ref));
+  let ref = requestedRef ?? 'HEAD';
+  const include = normalizePatternList(o.include);
+  // Defaults always apply unless the caller EXPLICITLY opts out with
+  // `excludeDefaults:false` (escape hatch for grepping a build/vendor dir).
+  const exclude = [
+    ...(o.excludeDefaults === false ? [] : REPO_GREP_DEFAULT_EXCLUDES),
+    ...normalizePatternList(o.exclude),
+  ];
+  const budgetMeta = {
+    requestedMaxFiles,
+    maxFiles: effectiveMaxFiles,
+    fileBudget,
+    callsRemaining: fileBudget,
+    concurrency,
+    limit,
+  };
+
+  // --- 1. one recursive Git Tree call: every path in the repo ---------------
+  const buildTreeUrl = (encodedRef) => `${GITHUB_API_BASE}/repos/${owner}/${repo}/git/trees/${encodedRef}?recursive=1`;
+  const requestTree = (targetRef) => githubRestGet({
+    fetch: o.fetch,
+    url: buildTreeUrl(String(targetRef).split('/').map(encodeURIComponent).join('%2F')),
+    token,
+    timeoutMs: o.timeoutMs,
+    maxBytes: positiveInt(o.treeMaxBytes, DEFAULT_REPO_GREP_TREE_MAX_BYTES),
+  });
+  let treeRes = await requestTree(ref);
+  // Branch/tag names containing '/' may need either an encoded %2F or literal
+  // slashes depending on the deployment. Retry ONCE on a 404/422 only.
+  if (!treeRes.ok && (treeRes.status === 404 || treeRes.status === 422) && String(ref).includes('/')) {
+    treeRes = await githubRestGet({
+      fetch: o.fetch,
+      url: buildTreeUrl(String(ref).split('/').map(encodeURIComponent).join('/')),
+      token,
+      timeoutMs: o.timeoutMs,
+      maxBytes: positiveInt(o.treeMaxBytes, DEFAULT_REPO_GREP_TREE_MAX_BYTES),
+    });
+  }
+  // Default ref fallback: some GitHub deployments reject the symbolic "HEAD"
+  // tree ref. Resolve the repository's real default branch once, then retry —
+  // only on failure, so the happy path still costs exactly ONE tree call.
+  if (!treeRes.ok && (treeRes.status === 404 || treeRes.status === 422) && requestedRef === null) {
+    const repoRes = await githubRestGet({
+      fetch: o.fetch,
+      url: `${GITHUB_API_BASE}/repos/${owner}/${repo}`,
+      token,
+      timeoutMs: o.timeoutMs,
+      maxBytes: 256 * 1024,
+    });
+    if (repoRes.ok) {
+      let repoInfo;
+      try { repoInfo = JSON.parse(repoRes.text ?? ''); } catch (_) { repoInfo = null; }
+      const defaultBranch = repoInfo && typeof repoInfo.default_branch === 'string' ? repoInfo.default_branch.trim() : '';
+      if (defaultBranch && defaultBranch !== ref) {
+        ref = defaultBranch;
+        treeRes = await requestTree(ref);
+      }
+    }
+  }
+  if (!treeRes.ok) {
+    return {
+      ok: false,
+      code: 'TREE_FETCH_FAILED',
+      status: treeRes.status,
+      owner: String(owner),
+      repo: String(repo),
+      ref,
+      error: `repoGrep: GitHub Git Tree request failed (HTTP ${treeRes.status || 'unknown'}${treeRes.truncated ? ', response truncated' : ''}); check owner/repo/ref and the token's repo scope`,
+    };
+  }
+  let tree;
+  try {
+    tree = JSON.parse(treeRes.text ?? '');
+  } catch (_) {
+    return { ok: false, code: 'TREE_INVALID_JSON', status: treeRes.status, owner: String(owner), repo: String(repo), ref, error: 'repoGrep: GitHub Git Tree response was not valid JSON' };
+  }
+  const treeEntries = Array.isArray(tree?.tree) ? tree.tree : [];
+  const blobs = treeEntries.filter((entry) => entry && entry.type === 'blob' && typeof entry.path === 'string' && entry.path !== '');
+  const treeTruncated = tree?.truncated === true || treeRes.truncated === true;
+
+  // --- 2. path filters ------------------------------------------------------
+  const candidates = [];
+  let filesSkipped = 0;
+  for (const entry of blobs) {
+    const path = entry.path;
+    if (isRepoGrepPathExcluded(path, exclude) || !isRepoGrepPathIncluded(path, include)) {
+      filesSkipped += 1;
+      continue;
+    }
+    candidates.push(path);
+  }
+  const selected = candidates.slice(0, effectiveMaxFiles);
+  const maxFilesTruncated = candidates.length > selected.length;
+
+  // --- 3. concurrent reads through the same REST token path -----------------
+  const matches = [];
+  const errors = [];
+  let filesScanned = 0;
+  let binarySkipped = 0;
+  let filesTruncated = 0;
+  let limitReached = false;
+  const globalFlags = baseRegex.flags.includes('g') ? baseRegex.flags : `${baseRegex.flags}g`;
+  let nextIndex = 0;
+  const readWorker = async () => {
+    for (;;) {
+      if (limitReached) return;
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= selected.length) return;
+      const path = selected[index];
+      const read = await readRepoFileText({
+        fetch: o.fetch,
+        token,
+        owner,
+        repo,
+        ref,
+        path,
+        timeoutMs: o.timeoutMs,
+        maxBytes: positiveInt(o.fileMaxBytes, DEFAULT_REPO_GREP_FILE_MAX_BYTES),
+      });
+      if (!read.ok) {
+        errors.push({ path, status: read.status, error: read.error ?? `GitHub contents request failed (HTTP ${read.status || 'unknown'})` });
+        continue;
+      }
+      const text = typeof read.text === 'string' ? read.text : '';
+      if (text.includes('\u0000')) {
+        binarySkipped += 1;
+        continue;
+      }
+      filesScanned += 1;
+      if (read.truncated) filesTruncated += 1;
+      const regex = new RegExp(baseRegex.source, globalFlags);
+      const lines = text.split(/\r?\n/);
+      for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+        const line = lines[lineIndex];
+        regex.lastIndex = 0;
+        let match;
+        while ((match = regex.exec(line)) !== null) {
+          matches.push({ path, line: lineIndex + 1, column: match.index + 1, text: line });
+          if (match[0] === '') regex.lastIndex += 1; // guard zero-width matches
+          if (matches.length >= limit) {
+            limitReached = true;
+            break;
+          }
+        }
+        if (limitReached) break;
+      }
+      if (limitReached) return;
+    }
+  };
+  if (selected.length > 0) {
+    const workers = Math.max(1, Math.min(concurrency, selected.length));
+    await Promise.all(Array.from({ length: workers }, () => readWorker()));
+  }
+  matches.sort((a, b) => (a.path === b.path ? a.line - b.line || a.column - b.column : (a.path < b.path ? -1 : 1)));
+  const truncatedMatches = matches.slice(0, limit);
+  const budgetCut = fileBudget !== null && effectiveMaxFiles < requestedMaxFiles;
+  const truncatedBy = {
+    limit: limitReached,
+    maxFiles: maxFilesTruncated,
+    tree: treeTruncated,
+    fileTruncated: filesTruncated > 0,
+    budget: budgetCut,
+  };
+  const truncated = truncatedBy.limit || truncatedBy.maxFiles || truncatedBy.tree || truncatedBy.fileTruncated || truncatedBy.budget;
+  const warnings = [];
+  if (truncatedBy.tree) warnings.push('GitHub truncated the recursive tree listing; only the visible path prefix was searched.');
+  if (truncatedBy.maxFiles) warnings.push(`Only the first ${effectiveMaxFiles} of ${candidates.length} candidate files were read (maxFiles=${effectiveMaxFiles}); raise maxFiles or narrow include/exclude.`);
+  if (truncatedBy.budget) warnings.push(`The per-execute call budget reduced maxFiles from ${requestedMaxFiles} to ${effectiveMaxFiles}.`);
+  if (truncatedBy.limit) warnings.push(`Match limit (${limit}) reached; re-run with a narrower pattern, include, or a higher limit.`);
+  if (truncatedBy.fileTruncated) warnings.push(`${filesTruncated} file read(s) were truncated by the gateway byte cap; matches may be missing from their tails.`);
+  if (filesSkipped > 0) warnings.push(`${filesSkipped} path(s) were excluded by the default/custom exclude patterns.`);
+  return {
+    ok: true,
+    owner: String(owner),
+    repo: String(repo),
+    ref,
+    pattern: baseRegex.source,
+    matches: truncatedMatches,
+    filesScanned,
+    filesSkipped,
+    filesBinarySkipped: binarySkipped,
+    filesFailed: errors.length,
+    candidateFiles: candidates.length,
+    totalTreeFiles: blobs.length,
+    treeTruncated,
+    truncated,
+    truncatedBy,
+    budget: budgetMeta,
+    errors,
+    ...(warnings.length ? { warnings } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -914,6 +1396,96 @@ function aggregateCheckConclusion(runs) {
 }
 
 /**
+ * Verdicts that make a check a FAILURE-DIAGNOSIS candidate (BC-016). Success /
+ * skipped / neutral are excluded; an unknown/empty verdict is never listed.
+ */
+const FAILED_CHECK_VERDICTS = new Set(['failure', 'timed_out', 'action_required', 'error', 'cancelled']);
+
+/** Workflow run id carried by a check run (explicit field, else details URL). */
+function checkRunRunId(run) {
+  if (!run || typeof run !== 'object') return null;
+  for (const key of ['run_id', 'runId', 'workflow_run_id', 'workflowRunId']) {
+    const n = Number(run[key]);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  for (const key of ['details_url', 'detailsUrl', 'html_url', 'htmlUrl', 'url']) {
+    const url = run[key];
+    if (typeof url !== 'string') continue;
+    const match = /\/actions\/runs\/(\d+)/.exec(url);
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
+
+/**
+ * Best-effort failed STEP name for one check run. GitHub's `get_check_runs`
+ * payload usually carries the job name (`run.name`) but not step names; some
+ * normalized upstreams expose `steps[]` and a few expose `output.title`. We
+ * report whichever real evidence exists and never invent a step.
+ */
+function checkRunStepName(run) {
+  const steps = Array.isArray(run?.steps) ? run.steps : [];
+  const failed = steps
+    .filter((step) => step && typeof step === 'object'
+      && FAILED_CHECK_VERDICTS.has(String(step.conclusion ?? '').toLowerCase()))
+    .map((step) => (typeof step.name === 'string' && step.name.trim() ? step.name.trim() : null))
+    .filter(Boolean);
+  if (failed.length > 0) return failed.join(', ');
+  const title = run?.output && typeof run.output === 'object' ? run.output.title : undefined;
+  if (typeof title === 'string' && title.trim() !== '') return title.trim();
+  if (typeof run?.step === 'string' && run.step.trim() !== '') return run.step.trim();
+  return null;
+}
+
+/**
+ * BC-016 · failure diagnostics for one settled check-runs snapshot.
+ *
+ * `waitForPrChecks` used to expose only the aggregate conclusion, so a failed
+ * PR required another round to find out WHICH job/step failed and which Actions
+ * run to fetch logs from. This pure helper extracts, from the same snapshot:
+ *   - `runId`: the Actions workflow run id (explicit field, else parsed from a
+ *     `details_url`/`html_url` like `/actions/runs/<id>`);
+ *   - `failedChecks`: `[{job, step, conclusion, runId?, detailsUrl?}]`;
+ *   - `failedStepSummary`: one readable `"job / step (conclusion)"` line.
+ * Returns empty/null fields when nothing actually failed — no invented data.
+ */
+export function summarizeFailedChecks(runs) {
+  const list = Array.isArray(runs) ? runs : [];
+  const failedChecks = [];
+  let runId = null;
+  for (const run of list) {
+    if (!run || typeof run !== 'object') continue;
+    const verdict = checkRunVerdict(run);
+    if (!FAILED_CHECK_VERDICTS.has(verdict)) continue;
+    const job = typeof run.name === 'string' && run.name.trim() !== '' ? run.name.trim() : null;
+    const step = checkRunStepName(run);
+    const runIdHere = checkRunRunId(run);
+    if (runId === null && runIdHere !== null) runId = runIdHere;
+    const detailsUrl = typeof run.details_url === 'string'
+      ? run.details_url
+      : (typeof run.detailsUrl === 'string' ? run.detailsUrl : null);
+    failedChecks.push({
+      job,
+      step,
+      conclusion: verdict,
+      ...(runIdHere !== null ? { runId: runIdHere } : {}),
+      ...(detailsUrl !== null ? { detailsUrl } : {}),
+    });
+  }
+  if (failedChecks.length === 0) return { failedChecks: [], runId: null, failedStepSummary: null };
+  if (runId === null) {
+    for (const run of list) {
+      const candidate = checkRunRunId(run);
+      if (candidate !== null) { runId = candidate; break; }
+    }
+  }
+  const failedStepSummary = failedChecks
+    .map((check) => `${check.job ?? 'check'}${check.step ? ` / ${check.step}` : ''} (${check.conclusion})`)
+    .join('; ');
+  return { failedChecks, runId, failedStepSummary };
+}
+
+/**
  * Wait at most `timeoutMs` (hard-capped at 30s) for PR checks to settle.
  *
  * Pure orchestration: the actual read is injected via `opts.check`, so the
@@ -974,6 +1546,10 @@ export async function waitForPrChecks({
       const topConclusionRaw = snapshot?.conclusion;
       const hasTopConclusion = topConclusionRaw !== undefined && topConclusionRaw !== null && topConclusionRaw !== '';
       const derivedConclusion = hasTopConclusion ? null : aggregateCheckConclusion(runs);
+      // BC-016: when at least one check actually failed, expose the Actions
+      // run id + a job/step summary on the TOP level so the next step (rerun /
+      // job logs) needs no extra probing round. Added only on real failures.
+      const failureDiagnostics = summarizeFailedChecks(runs);
       return {
         ok: true,
         pullNumber: number,
@@ -983,10 +1559,15 @@ export async function waitForPrChecks({
         polls,
         elapsedMs,
         timedOut: false,
+        ...(failureDiagnostics.failedChecks.length > 0 ? failureDiagnostics : {}),
         ...(snapshot && typeof snapshot === 'object' && 'raw' in snapshot ? { rawUntrusted: UNTRUSTED_RAW_MARKER } : {}),
       };
     }
     if (polls >= pollsCap || elapsedMs >= budget) {
+      // BC-016: a timed-out wait can still contain an already-failed check
+      // (e.g. one job failed, another is still running). Surface the same
+      // diagnostics instead of hiding the known failure behind `timedOut`.
+      const failureDiagnostics = summarizeFailedChecks(runs);
       return {
         ok: false,
         pullNumber: number,
@@ -996,6 +1577,7 @@ export async function waitForPrChecks({
         polls,
         elapsedMs,
         timedOut: true,
+        ...(failureDiagnostics.failedChecks.length > 0 ? failureDiagnostics : {}),
         ...(lastError ? { error: lastError } : {}),
       };
     }
@@ -1538,12 +2120,21 @@ export default {
   upsertPr,
   fetchAllPages,
   repoGrep,
+  // BC-021 · Git Tree whole-repo grep (read-only REST)
+  repoGrepRemote,
+  REPO_GREP_DEFAULT_EXCLUDES,
+  isRepoGrepPathExcluded,
+  isRepoGrepPathIncluded,
   PUSH_FILES_TOOL,
   detectPushFiles,
   buildPushFilesArgs,
   githubActionsListWorkflowRuns,
   githubActionsListWorkflowJobs,
   githubActionsGetJobLogs,
+  // BC-016 · CI failure diagnostics
+  JOB_LOG_CLEANUP_PATTERNS,
+  cleanJobLogText,
+  summarizeFailedChecks,
   waitForPrChecks,
   // Batch 17 · PR #80–#101 feedback helpers
   UNSUPPORTED_UPSTREAM_TOOL,

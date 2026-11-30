@@ -27,19 +27,45 @@ const EXECUTE_READ_COMPACT = 'Run READ-ONLY JavaScript via codemode.<tool>(args)
 
 const EXECUTE_COMPACT = 'Run JavaScript calling upstream tools via codemode.<tool>(args); process large results inside code and return only a summary. Example: async () => (await codemode.github__search_repositories({query:"x"})).total_count';
 
-/** Assemble the full execute guidance chain in its historical order. */
+/**
+ * A/B final polish (2026-11-25, Gemini B-group): the only two upstream
+ * parameter traps seen in the controlled A/B — a guessed Linear `fields` enum
+ * (1 error) and Notion list pages that carry no standalone `id` (6 errors).
+ * One short, self-contained line each. Deliberately duplicated per platform
+ * (Gemini wording lives ONLY here; no prompt is imported across platforms).
+ */
+const PARAM_GOTCHAS = ' Param gotchas: Linear list_issues `fields` accepts only id, identifier, title, status, team, url, updatedAt (any other value is a parameter error). Notion list-recent-pages / list-private-pages return only {title,url} with NO standalone id — extract the trailing 32-hex id from the url before fetching the page/backlinks/comments.';
+
+/**
+ * Assemble the execute guidance chain as SECTIONS (BC-014, 2026-11-25).
+ *
+ * The historical Gemini execute/execute_read descriptions were one ~1500-word
+ * wall of text, and the passive/active evals showed models skipping the
+ * token-saving helpers buried in it (`sliceLines` / `applyFilePatch`) or
+ * misreading `grepSnippet.window`. The objective contract text is unchanged
+ * (it is injected by codemode.js); only the Gemini face groups it under short
+ * headings so each contract is findable. Only this platform's wording/order is
+ * owned here — ChatGPT/Claude keep their own catalogs.
+ */
 function executeGuidance(context) {
   const g = context?.guidance ?? {};
-  return String(g.returnShape ?? '')
-    + String(g.services ?? '')
-    + String(g.async ?? '')
-    + String(g.actions ?? '')
-    + String(g.ghHighFreq ?? '')
-    + String(g.linearContext ?? '')
-    + String(g.b15 ?? '')
-    + String(g.b17 ?? '')
-    + String(context?.servicesSuffix ?? '')
-    + String(g.execBoundary ?? '');
+  const sections = [
+    ['Result shapes & defensive guards', g.returnShape],
+    ['Connected services', String(g.services ?? '') + String(context?.servicesSuffix ?? '')],
+    ['Await / call contracts', g.async],
+    ['GitHub Actions read-only helpers', g.actions],
+    ['GitHub high-frequency args', g.ghHighFreq],
+    ['Linear list_issues context budget', g.linearContext],
+    ['Upstream parameter gotchas', PARAM_GOTCHAS],
+    ['Sandbox helpers, truncation & write contracts', String(g.b15 ?? '') + ' ' + String(g.b17 ?? '')],
+    ['Boundary & refusal', g.execBoundary],
+  ];
+  return sections
+    .map(([title, body]) => {
+      const text = String(body ?? '').trim();
+      return text ? `\n## ${title}\n${text}` : '';
+    })
+    .join('');
 }
 
 const suffix = (context) => String(context?.servicesSuffix ?? '');

@@ -252,8 +252,14 @@ export function tuneClientAdapter(adapter, profile) {
     || profile.descriptionMode === DESCRIPTION_MODE_FULL
     ? profile.descriptionMode
     : adapter.descriptionMode;
-  const outputBudgetChars = isPositiveNumber(profile.outputBudgetChars)
-    ? profile.outputBudgetChars
+  // A profile budget equal to the HISTORICAL DEFAULT is not an explicit tuning
+  // decision: the legacy profile objects always carry `outputBudgetChars:
+  // 20000`, and treating that as an override would erase a platform-owned
+  // budget (e.g. ChatGPT's compact 14000). A non-default profile value still
+  // wins; an operator `maxResultChars` still wins over both.
+  const profileBudget = profile.outputBudgetChars;
+  const outputBudgetChars = isPositiveNumber(profileBudget) && profileBudget !== DEFAULT_OUTPUT_BUDGET_CHARS
+    ? profileBudget
     : adapter.outputBudgetChars;
 
   if (descriptionMode === adapter.descriptionMode

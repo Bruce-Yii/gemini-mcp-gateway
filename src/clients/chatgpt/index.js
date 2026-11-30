@@ -12,13 +12,21 @@
  * directory's own prompts.js.
  */
 import {
-  DEFAULT_OUTPUT_BUDGET_CHARS,
   WIRE_STRUCTURED_CONTENT,
   createClientAdapter,
 } from '../_base/index.js';
 import { compactDescriptions, fullDescriptions } from './prompts.js';
 
 export const CHATGPT_CLIENT_ID = 'chatgpt';
+
+/**
+ * BC-014 / ChatGPT A/B (2026-11-25): the ChatGPT window hit 11 display-layer
+ * truncations. A tighter execute-output budget keeps the returned JSON inside
+ * the host's comfortable display window, so the model sees the whole answer
+ * instead of a client-side cut. This is a ChatGPT-owned slot: Gemini/Claude
+ * keep the historical 20000-char default (no cross-platform leak).
+ */
+export const CHATGPT_OUTPUT_BUDGET_CHARS = 14000;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -87,7 +95,7 @@ export const chatgptAdapter = createClientAdapter({
   // ChatGPT is the only platform that receives structuredContent by default.
   wireEncoding: WIRE_STRUCTURED_CONTENT,
   descriptionMode: 'full',
-  outputBudgetChars: DEFAULT_OUTPUT_BUDGET_CHARS,
+  outputBudgetChars: CHATGPT_OUTPUT_BUDGET_CHARS,
   prompts: { full: fullDescriptions, compact: compactDescriptions },
   search: {
     defaultLimit: 8,

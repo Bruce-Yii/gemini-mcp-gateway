@@ -92,6 +92,57 @@ export function formatParams(inputSchema, { full = false } = {}) {
   });
 }
 
+/* ------------------------------------------------------------------ *
+ * BC-021 · GitHub code-search fallback notice
+ *
+ * 2026-11-24 ChatGPT T0: `github__search_code` returned
+ * `{incomplete_results:true, total_count:0, items:[]}` TWICE; the model then
+ * recursed directory-by-directory and hit the 50-call limit before finishing
+ * one symbol search. That response is not an error but it is not a finished
+ * search either — attach ONE short, model-visible note pointing at the
+ * one-call `codemode.repoGrep(...)` helper.
+ *
+ * Contract:
+ *  - only fires for a `*search_code` tool whose result is an OBJECT with
+ *    `incomplete_results === true` AND `total_count === 0`;
+ *  - the note lives in a separate `notes` array (metadata), never in `text` /
+ *    `content` / `items`, so the body is not polluted and existing consumers
+ *    that read the payload fields are unaffected;
+ *  - the original value is copied, never mutated;
+ *  - non-object results (arrays/strings) are returned untouched.
+ * ------------------------------------------------------------------ */
+
+export const SEARCH_CODE_FALLBACK_CODE = 'search_code_incomplete';
+
+/** The fallback note for one (toolName, result) pair, or null. */
+export function searchCodeFallbackNote(toolName, value) {
+  try {
+    const name = String(toolName ?? '').toLowerCase();
+    if (!/(^|__)search_code$/i.test(name)) return null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    if (value.incomplete_results !== true) return null;
+    if (Number(value.total_count ?? 0) !== 0) return null;
+    return {
+      code: SEARCH_CODE_FALLBACK_CODE,
+      message: 'github__search_code returned incomplete_results:true with total_count:0 — code search is unavailable/incomplete for this repo. Do NOT walk directories; use codemode.repoGrep({owner,repo,pattern,ref?,include?,exclude?,maxFiles?,limit?}) which reads every path in ONE Git Tree call (lockfiles/build dirs excluded) and reports truncatedBy/budget.',
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Copy `value` and append the fallback note to a `notes` array, or return it as-is. */
+export function attachSearchCodeFallbackNote(toolName, value) {
+  const note = searchCodeFallbackNote(toolName, value);
+  if (!note) return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const existing = value.notes;
+  const notes = Array.isArray(existing)
+    ? [...existing, note]
+    : (existing === undefined || existing === null ? [note] : [existing, note]);
+  return { ...value, notes };
+}
+
 /** Format a tool entry for search results (compact). */
 export function formatToolSummary(entry) {
   return {

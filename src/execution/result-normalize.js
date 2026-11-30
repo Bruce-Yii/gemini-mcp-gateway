@@ -718,6 +718,115 @@ export function normalizeIssueResult(value) {
   return canonicalIssueResult(value);
 }
 
+// --- 列表解包（BC-013） -----------------------------------------------------
+
+/**
+ * Known list-bearing keys, checked in this order. Wrapper keys (`result`,
+ * `data`) come first so `{data:{workflow_runs:[...]}}` resolves to
+ * `data.workflow_runs`; self-named wrappers (`deployments.deployments`) resolve
+ * because the same key is checked again at the next depth.
+ */
+export const DEFAULT_LIST_KEYS = Object.freeze([
+  'result', 'data', 'items', 'workflow_runs', 'workflowRuns', 'deployments',
+  'results', 'values', 'nodes', 'edges', 'records', 'entries', 'rows', 'list',
+  'files', 'branches', 'commits', 'issues', 'pull_requests', 'pullRequests',
+  'check_runs', 'checkRuns', 'jobs', 'runs', 'releases', 'projects', 'pages',
+]);
+
+/** Human-readable type for a rejected list candidate (debugging only). */
+function valueType(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+/**
+ * BC-013 · safe list extraction / normalization.
+ *
+ * Upstreams disagree on where a list lives. This helper flattens the three
+ * observed shapes into one deterministic result WITHOUT changing any other
+ * helper:
+ *   1. a GitHub-style top-level array                       -> source:"top-level-array"
+ *   2. a known list key, e.g. `{items:[...]}`                -> source:"known-key"
+ *   3. a nested wrapper, e.g. `{deployments:{deployments:[...]}}`
+ *      or `{data:{workflow_runs:[...]}}`                     -> source:"nested-key"
+ * JSON text, `{result}` and MCP content envelopes are unwrapped first (via the
+ * same `unwrap()` used by the canonical adapters).
+ *
+ * Contract (deterministic, never throws):
+ *   - returns `{items, found, keyPath, source, reason, count}`;
+ *   - `items` is ALWAYS an array (empty when nothing usable is found);
+ *   - a known key holding a non-array, non-object value is NOT coerced; the
+ *     search continues and `reason` names the rejected candidate;
+ *   - getters that throw, cycles and absurd depth are tolerated.
+ *
+ * @param {*} payload
+ * @param {{knownKeys?: string[], maxDepth?: number}} [options]
+ */
+export function extractList(payload, options = {}) {
+  const opts = isObj(options) ? options : {};
+  const knownKeys = Array.isArray(opts.knownKeys) && opts.knownKeys.length
+    ? opts.knownKeys.filter((k) => typeof k === 'string' && k.length > 0)
+    : DEFAULT_LIST_KEYS;
+  const maxDepth = Number.isInteger(opts.maxDepth) && opts.maxDepth >= 0 ? opts.maxDepth : 4;
+  const empty = (reason) => ({ items: [], found: false, keyPath: null, source: null, reason, count: 0 });
+  try {
+    const { value } = unwrap(payload);
+    if (Array.isArray(value)) {
+      return { items: value, found: true, keyPath: null, source: 'top-level-array', reason: null, count: value.length };
+    }
+    if (!isObj(value)) return empty('not-a-list');
+    const rejected = [];
+    const seen = new Set();
+    const walk = (node, depth, path) => {
+      if (!isObj(node) || depth > maxDepth || seen.has(node)) return null;
+      seen.add(node);
+      // 1) direct array value under a known key (ranked by knownKeys order).
+      for (const key of knownKeys) {
+        const candidate = get(node, key);
+        if (Array.isArray(candidate)) {
+          const keyPath = [...path, key].join('.');
+          return {
+            items: candidate,
+            found: true,
+            keyPath: path.length === 0 ? key : keyPath,
+            source: path.length === 0 ? 'known-key' : 'nested-key',
+            reason: null,
+            count: candidate.length,
+          };
+        }
+        if (candidate !== undefined && candidate !== null && !isObj(candidate)) {
+          rejected.push(`${[...path, key].join('.')}(${valueType(candidate)})`);
+        }
+      }
+      // 2) recurse into object-valued known keys (wrapper levels only).
+      for (const key of knownKeys) {
+        const candidate = get(node, key);
+        if (!isObj(candidate) || Array.isArray(candidate)) continue;
+        const nested = walk(candidate, depth + 1, [...path, key]);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const found = walk(value, 0, []);
+    if (found) return found;
+    const reason = rejected.length ? `non-array-value:${rejected.slice(0, 3).join(',')}` : 'no-list-field';
+    return empty(reason);
+  } catch (_) {
+    return empty('invalid-payload');
+  }
+}
+
+/**
+ * Convenience view of {@link extractList}: the array itself (always an array).
+ * Kept separate so the explicit helper can still report WHERE the list came
+ * from when a script needs to debug an unfamiliar upstream shape.
+ */
+export function unwrapList(payload, options = {}) {
+  const result = extractList(payload, options);
+  return Array.isArray(result.items) ? result.items : [];
+}
+
 // --- 工具名分发 -------------------------------------------------------------
 
 const FILE_TOOL_NAMES = new Set([
