@@ -1,11 +1,19 @@
 {
   "schema": "active-passive-comparison.v1",
   "activeEvalId": "ae_20261125_58ba7cbe",
-  "generatedAt": "2026-11-25T01:05:06.048Z",
+  "generatedAt": "2026-11-30T07:30:50.551Z",
+  "closureStatus": "CLOSED",
+  "closureStatusReason": null,
+  "llmExecuted": true,
+  "analyzerRun": {
+    "llmExecuted": true,
+    "model": "hy4-flash-free",
+    "skippedReason": null,
+    "executedAt": "2026-11-30T07:30:31.479Z"
+  },
   "match": "likely",
   "reasons": [
     "window+platform+build align; no requestId with a verified in-window timestamp",
-    "missed finding:F-gw-exec-timeout (passive-not-detected)",
     "missed finding:F-gw-invalid-path (passive-not-detected)",
     "missed finding:F-gw-search-duplicates (passive-not-detected)"
   ],
@@ -69,12 +77,15 @@
       "title": "First execute_read timed out after ~60s",
       "observability": "passive-observable",
       "expected": "passive-issue-detected",
-      "covered": false,
-      "passiveStatus": "not-detected",
-      "passiveIssueId": null,
-      "matchedKeyword": null,
-      "matchedKeywords": [],
-      "reason": "passive-not-detected"
+      "covered": true,
+      "passiveStatus": "issue-detected:issue-4",
+      "passiveIssueId": "issue-4",
+      "matchedKeyword": "59995",
+      "matchedKeywords": [
+        "59995",
+        "timeout"
+      ],
+      "reason": null
     },
     {
       "kind": "finding",
@@ -158,19 +169,6 @@
   "missed": [
     {
       "kind": "finding",
-      "subject": "F-gw-exec-timeout",
-      "title": "First execute_read timed out after ~60s",
-      "observability": "passive-observable",
-      "expected": "passive-issue-detected",
-      "covered": false,
-      "passiveStatus": "not-detected",
-      "passiveIssueId": null,
-      "matchedKeyword": null,
-      "matchedKeywords": [],
-      "reason": "passive-not-detected"
-    },
-    {
-      "kind": "finding",
       "subject": "F-gw-invalid-path",
       "title": "Query for .vercel/project.json returned not-found",
       "observability": "passive-observable",
@@ -198,8 +196,8 @@
   ],
   "findings": {
     "total": 7,
-    "detected": 0,
-    "missed": 3,
+    "detected": 1,
+    "missed": 2,
     "activeOnly": 4
   },
   "passive": {
@@ -214,6 +212,6 @@
     ],
     "serviceSnapshots": 2,
     "connectFailures": 0,
-    "issues": 0
+    "issues": 6
   }
 }
