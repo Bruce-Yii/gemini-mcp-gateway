@@ -12,9 +12,9 @@
 
 ## 0. 当前真实状态（先读，防止把“代码已修”当“线上已生效”）
 
-- **生产已部署 `69af629`**（2026-11-25 09:35 手动 `vercel --prod`，带 `VERCEL_GIT_COMMIT_SHA` 与 `--meta githubCommitSha`）：`https://gemini-mcp-gateway.vercel.app` healthz 已核 `commit=69af629…` / `buildHash=fbdcefdf…` / `builtAt=2026-11-25T01:35:07.491Z`；`deploymentId=dpl_BuxyBEru1DJawNxg5i1FAtKzpUjs`；Vercel API 实查 deployment `meta.githubCommitSha=69af629d0b145f8feea30d32b4bb737db5c34c5a`（AT-XU-01 的 SHA 可追溯缺口本构建已消除）。
+- **生产已部署 `2f87f59`**（2026-11-25 09:35 手动 `vercel --prod`，带 `VERCEL_GIT_COMMIT_SHA` 与 `--meta githubCommitSha`）：`https://gemini-mcp-gateway.vercel.app` healthz 已核 `commit=2f87f59…` / `buildHash=cd77e299…` / `builtAt=2026-11-30T02:31:00.000Z`；`deploymentId=dpl_GdnUytvq7WGgAc2hXcuqnZMk7xPy`；Vercel API 实查 deployment `meta.githubCommitSha=2f87f59c320ff054bb19d4ab7df78f21094c9b92`（AT-XU-01 的 SHA 可追溯缺口本构建已消除）。
   本次构建包含 PR #28/#30/#31/#32/#33/#38/#39/#45：Notion 网关 OAuth 运行时修复、评测五根因、周报改 scorecard、客户端 Profile 隔离（OAuth client_id → profile）、Issue #15 契约收口、评测单次读取 + 增量同步。
-- **`main=69af629`**，与生产同一构建；后续 commit 未部署。
+- **`main=2f87f59`**，与生产同一构建；后续 commit 未部署。
 - **线上上游实况（最近一次双端实测：2026-11-24T19:16Z Gemini / 19:23Z ChatGPT，构建 `42caaf2`）**：5 大上游全部 `observed`——GitHub 42 / Vercel 73 / Notion 53 / Figma 47 / Linear 27（合计 **242 tools**）；`linear__list_teams` 与 `notion__notion_get_self` 均返回真实数据。`69af629` 的 services 状态以一次真实客户端调用复验为准。
 - **入站安全变量名**（只记名字，严禁记录值）：生产已生效 `OAUTH_APPROVE_PASSPHRASE`（PR #26，consent 审批口令；缺失/错误 403 不落 code）、`ALLOW_DCR_FOR_CHATGPT=1`（ChatGPT DCR 显式 carve-out）、`UPSTREAM_OAUTH_ADMIN_KEY`（`/upstream/oauth/start` 管理入口）；`CLIENT_PLATFORM_OAUTH_MAP` 已追加 ChatGPT 客户端 → `chatgpt` 映射（值不记录）。
 - **旧凭据清理/轮换延后**：等 Notion 8h/72h 稳定观测通过后，再移除旧 DSH Notion 连接与旧 `NOTION_*`/`LINEAR_*` refresh env，并轮换暴露过的 Linear PAT；**当前不要删**（见 §2 与 `docs/AUTH-READY.md` §1.9）。
@@ -244,7 +244,7 @@ online-feedback.v1 记录
 - 部署前过 `docs/DEPLOY-POLICY.md`；部署后记录 `docs/DEPLOYMENTS.md`，并跑
   `node scripts/check-status-drift.mjs --expected <deployed-commit>` 确认 AGENTS/STATUS 没有旧 build 引用。
 - 能本地/回放验证就不要发 preview。
-- 当前生产：`69af629`（2026-11-25 手动部署；`buildHash=fbdcefdf…`；A 门当前构建可追溯；B–G 未完成）；PR #31 已随该构建上线，Notion 是否恢复以在线 `codemode.services()`/`search("notion")` 实测为准；纯文档/评测脚本改动不部署。
+- 当前生产：`2f87f59`（2026-11-30 手动部署；`buildHash=cd77e299…`；A 门当前构建可追溯；B–G 未完成）；PR #31 已随该构建上线，Notion 是否恢复以在线 `codemode.services()`/`search("notion")` 实测为准；纯文档/评测脚本改动不部署。
 
 ## 9. 当前不要做的事
 

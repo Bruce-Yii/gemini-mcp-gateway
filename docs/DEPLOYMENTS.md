@@ -40,6 +40,8 @@
 
 | 2026-11-25 09:35 | `69af629d0b145f8feea30d32b4bb737db5c34c5a` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | 部署 main `69af629`：PR #47 评测 Runner/Index 与 R2 蒸馏设计骨架、#48 蒸馏管道 + 凭证脱敏规则、#50 题库口径、#49 T0 小闭环 | READY | `deploymentId=dpl_BuxyBEru1DJawNxg5i1FAtKzpUjs`；healthz `commit=69af629…` / `buildHash=fbdcefdf…` / `builtAt=2026-11-25T01:35:07.491Z`；Vercel API 实查 `meta.githubCommitSha=69af629d0b145f8feea30d32b4bb737db5c34c5a` |
 
+| 2026-11-30 10:32 | `2f87f59c320ff054bb19d4ab7df78f21094c9b92` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | Linear 全权限（PR #56）：上游改 `/mcp`，清空 denyTools，所有客户端可写 | READY | `deploymentId=dpl_GdnUytvq7WGgAc2hXcuqnZMk7xPy`；healthz `commit=2f87f59…` / `buildHash=cd77e299…`；Vercel API 实查 `meta.githubCommitSha=2f87f59c320ff054bb19d4ab7df78f21094c9b92` |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
