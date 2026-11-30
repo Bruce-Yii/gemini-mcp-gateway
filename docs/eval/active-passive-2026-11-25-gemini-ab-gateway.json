@@ -1,0 +1,177 @@
+{
+  "schema": "active-passive-comparison.v1",
+  "activeEvalId": "ae_20261125_5b0a8972",
+  "generatedAt": "2026-11-30T07:36:57.615Z",
+  "closureStatus": "CLOSED",
+  "closureStatusReason": null,
+  "llmExecuted": true,
+  "analyzerRun": {
+    "llmExecuted": true,
+    "model": "hy4-flash-free",
+    "skippedReason": null,
+    "executedAt": "2026-11-30T07:36:34.058Z"
+  },
+  "match": "likely",
+  "reasons": [
+    "window+platform+build align; no requestId with a verified in-window timestamp",
+    "missed finding:F-ab-notion-missing-page-id (passive-not-detected)",
+    "missed finding:F-ab-ghost-paths-404 (passive-not-detected)"
+  ],
+  "checks": {
+    "build": "match",
+    "platform": "match",
+    "window": "match",
+    "requestIds": "unknown"
+  },
+  "requestIds": {
+    "status": "unknown",
+    "matched": [],
+    "verified": [],
+    "unverified": [],
+    "missing": []
+  },
+  "coverage": [
+    {
+      "kind": "service",
+      "subject": "github",
+      "expected": "online",
+      "covered": true,
+      "passiveStatus": "latest:observed",
+      "reason": null
+    },
+    {
+      "kind": "service",
+      "subject": "vercel",
+      "expected": "online",
+      "covered": true,
+      "passiveStatus": "latest:observed",
+      "reason": null
+    },
+    {
+      "kind": "service",
+      "subject": "linear",
+      "expected": "online",
+      "covered": true,
+      "passiveStatus": "latest:observed",
+      "reason": null
+    },
+    {
+      "kind": "service",
+      "subject": "notion",
+      "expected": "online",
+      "covered": true,
+      "passiveStatus": "latest:observed",
+      "reason": null
+    },
+    {
+      "kind": "service",
+      "subject": "figma",
+      "expected": "online",
+      "covered": true,
+      "passiveStatus": "latest:observed",
+      "reason": null
+    },
+    {
+      "kind": "finding",
+      "subject": "F-ab-linear-fields-enum",
+      "title": "Linear list_issues rejects unsupported fields entries (1 param error)",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": true,
+      "passiveStatus": "issue-detected:issue-5",
+      "passiveIssueId": "issue-5",
+      "matchedKeyword": "list_issues",
+      "matchedKeywords": [
+        "list_issues"
+      ],
+      "reason": null
+    },
+    {
+      "kind": "finding",
+      "subject": "F-ab-notion-missing-page-id",
+      "title": "Notion list pages return no id so 6 follow-up subqueries failed on missing page id",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": false,
+      "passiveStatus": "not-detected",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "passive-not-detected"
+    },
+    {
+      "kind": "finding",
+      "subject": "F-ab-pr-merge-sha-missing",
+      "title": "PR detail did not expose merge commit SHA so a second lookup was needed",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": true,
+      "passiveStatus": "issue-detected:issue-4",
+      "passiveIssueId": "issue-4",
+      "matchedKeyword": "pull_request",
+      "matchedKeywords": [
+        "pull_request"
+      ],
+      "reason": null
+    },
+    {
+      "kind": "finding",
+      "subject": "F-ab-ghost-paths-404",
+      "title": "Two nonexistent paths returned 404 and were tolerated per task design",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": false,
+      "passiveStatus": "not-detected",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "passive-not-detected"
+    }
+  ],
+  "missed": [
+    {
+      "kind": "finding",
+      "subject": "F-ab-notion-missing-page-id",
+      "title": "Notion list pages return no id so 6 follow-up subqueries failed on missing page id",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": false,
+      "passiveStatus": "not-detected",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "passive-not-detected"
+    },
+    {
+      "kind": "finding",
+      "subject": "F-ab-ghost-paths-404",
+      "title": "Two nonexistent paths returned 404 and were tolerated per task design",
+      "observability": "passive-observable",
+      "expected": "passive-issue-detected",
+      "covered": false,
+      "passiveStatus": "not-detected",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "passive-not-detected"
+    }
+  ],
+  "findings": {
+    "total": 4,
+    "detected": 2,
+    "missed": 2
+  },
+  "passive": {
+    "dataStatus": "HAS_DATA",
+    "requests": 33,
+    "platforms": [
+      "gemini"
+    ],
+    "buildCommits": [
+      "69af629d0b145f8feea30d32b4bb737db5c34c5a"
+    ],
+    "serviceSnapshots": 1,
+    "connectFailures": 0,
+    "issues": 6
+  }
+}
