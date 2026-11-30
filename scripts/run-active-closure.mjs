@@ -330,10 +330,11 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     return 2;
   }
   let activeInput;
+  const activeInputPath = options.existing || options.activeInput;
   try {
-    activeInput = JSON.parse(await readFile(options.activeInput, 'utf8'));
+    activeInput = JSON.parse(await readFile(activeInputPath, 'utf8'));
   } catch (error) {
-    stderr(`[closure] cannot read --active-input ${options.activeInput}: ${error?.message ?? String(error)}`);
+    stderr(`[closure] cannot read ${options.existing ? "--existing" : "--active-input"} ${activeInputPath}: ${error?.message ?? String(error)}`);
     return 2;
   }
   let window;
@@ -585,3 +586,4 @@ if (isDirectRun) {
     process.exitCode = 1;
   });
 }
+
