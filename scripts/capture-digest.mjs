@@ -729,13 +729,71 @@ function projectRowsToObject(rows) {
   return Object.fromEntries(rows.map((row) => [row.key, row]));
 }
 
+/**
+ * Sandbox sub-call failures are INVISIBLE to the HTTP layer: the gateway returns
+ * HTTP 200 with a successful execute_read envelope while individual
+ * tool_call/upstream_call results inside it failed (bad args, missing ids, 404
+ * tolerant reads, upstream error frames). Counting only outer HTTP >= 400 /
+ * "isError":true produced a permanent 0.0% error rate.
+ *
+ * A sub-call is any event that represents one upstream interaction
+ * (upstream / upstream_call / tool_call / sandbox). It is a failure when its
+ * result is explicitly not ok, carries an isError flag, a JSON-RPC error, or a
+ * non-empty error field. Returns { calls, failures } for one envelope.
+ */
+function extractFirstText(result) {
+  const blocks = result?.content;
+  if (!Array.isArray(blocks)) return "";
+  for (const block of blocks) {
+    if (block && typeof block === "object" && typeof block.text === "string") return block.text;
+  }
+  return "";
+}
+
+export function subCallStatsOf(envelope) {
+  const events = Array.isArray(envelope?.events) ? envelope.events : [];
+  let calls = 0;
+  let failures = 0;
+  for (const event of events) {
+    const type = String(event?.type ?? '');
+    if (!['upstream', 'upstream_call', 'tool_call', 'sandbox'].includes(type)) continue;
+    const payload = event?.payload ?? {};
+    if (type === 'upstream' || type === 'upstream_call' || type === 'tool_call') {
+      calls += 1;
+      const result = payload.result;
+      if (payload.ok === false || result?.ok === false || result?.isError === true) {
+        failures += 1;
+        continue;
+      }
+      const serialized = JSON.stringify(result ?? payload.error ?? '');
+      if (/"isError"\s*:\s*true/.test(serialized)) { failures += 1; continue; }
+      if (/"error"\s*:\s*(?!null)/.test(serialized)) { failures += 1; continue; }
+      // The gateway surfaces many upstream failures as plain text inside a
+      // content block (no isError flag), e.g. Linear "Input validation error:
+      // Invalid arguments" or GitHub "Failed to get file contents ... 404".
+      if (/^\s*(failed to|error\b|input validation error|invalid arguments?|not found|unknown tool|mcp error)/i.test(extractFirstText(result))) { failures += 1; continue; }
+      if (payload.error) failures += 1;
+      continue;
+    }
+    // sandbox events carry the JS output; a thrown execute error is a sub-call failure.
+    const output = String(payload.output ?? '');
+    if (/execute error|isError":true|Error:/.test(output)) failures += 1;
+  }
+  return { calls, failures };
+}
+
 export function aggregateEnvelopes(envelopes, { date = '' } = {}) {
   const result = {
     requests: envelopes.length,
     mcpRequests: 0,
     nonMcpRequests: 0,
     errors: 0,
+    // Split so a "0.0% error rate" can never hide sandbox failures again.
+    outerErrors: 0,
     mcpErrors: 0,
+    subCalls: 0,
+    subCallErrors: 0,
+    subCallErrorRate: 0,
     statuses: {},
     errorClasses: {},
     routeErrors: {},
@@ -937,6 +995,17 @@ export function aggregateEnvelopes(envelopes, { date = '' } = {}) {
 
     const { date: day, hour } = timeParts(envelope);
     bumpHistogram(result.byDay, day);
+    const subCall = subCallStatsOf(envelope);
+    if (subCall.calls > 0) {
+      result.subCalls += subCall.calls;
+      platformRow.subCalls = (platformRow.subCalls ?? 0) + subCall.calls;
+    }
+    if (subCall.failures > 0) {
+      result.subCallErrors += subCall.failures;
+      platformRow.subCallErrors = (platformRow.subCallErrors ?? 0) + subCall.failures;
+      result.byDaySubCallErrors ??= {};
+      result.byDaySubCallErrors[day] = (result.byDaySubCallErrors[day] ?? 0) + subCall.failures;
+    }
     bumpHistogram(result.byHour, hour);
     bumpHistogram(result.byDayHour, `${day}T${hour}`);
 
@@ -952,6 +1021,7 @@ export function aggregateEnvelopes(envelopes, { date = '' } = {}) {
     let errorClass = null;
     if (status >= 400 || /isError":true|execute error/i.test(String(envelope?.response?.raw ?? ''))) {
       result.errors += 1;
+      result.outerErrors += 1;
       platformRow.errors += 1;
       errorClass = classifyError(envelope);
       if (isMcp) {
@@ -1000,6 +1070,8 @@ export function aggregateEnvelopes(envelopes, { date = '' } = {}) {
   result.truncationRate = rate(result.truncated, result.requests);
   result.overflowRate = rate(result.overflow, result.requests);
   result.errorRate = rate(result.errors, result.requests);
+  result.outerErrorRate = rate(result.outerErrors, result.requests);
+  result.subCallErrorRate = rate(result.subCallErrors, result.subCalls);
   result.modelTruncationRate = rate(result.model_truncation_suspects, result.requests);
   result.durations.sort((a, b) => a - b);
   const pct = (p) => result.durations[Math.min(result.durations.length - 1, Math.max(0, Math.ceil(result.durations.length * p) - 1))] ?? 0;
@@ -1256,7 +1328,10 @@ export function renderScorecard(date, metrics) {
   const errorRows = Object.entries(metrics.errorClasses).sort((a, b) => b[1] - a[1])
     .map(([name, count]) => `| ${name} | ${count} |`).join('\n') || '| — | 0 |';
   const dayRows = Object.entries(metrics.byDay ?? {}).sort(([a], [b]) => a.localeCompare(b))
-    .map(([day, count]) => `| ${day} | ${count} |`).join('\n') || '| — | 0 |';
+    .map(([day, count]) => {
+    const subErrors = metrics.byDaySubCallErrors?.[day] ?? 0;
+    return '| ' + day + ' | ' + count + ' | ' + subErrors + ' |';
+  }).join('\n') || '| — | 0 | 0 |';
   const hourRows = Object.entries(metrics.byHour ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([hour, count]) => `| ${hour}:00 | ${count} |`).join('\n') || '| — | 0 |';
   const projectRows = Object.entries(metrics.byProject ?? {})
@@ -1311,6 +1386,11 @@ export function renderScorecard(date, metrics) {
 | Response bytes | ${metrics.bytes} |
 | Truncated responses (gateway wire) | ${metrics.truncated} |
 | Overflow captures (capture limit) | ${metrics.overflow} |
+| **Outer errors** (HTTP >= 400 / isError / execute error) | ${metrics.outerErrors ?? metrics.errors ?? 0} |
+| **Outer error rate** | ${metrics.outerErrorRate ?? metrics.errorRate ?? 0} |
+| **SubCallErrors** (sandbox 子调用 ok:false / error / isError) | ${metrics.subCallErrors ?? 0} |
+| **SubCallErrorRate** (per sub-call) | ${metrics.subCallErrorRate ?? 0} |
+| Sub-calls inspected | ${metrics.subCalls ?? 0} |
 | Truncation rate | ${metrics.truncationRate ?? 0} |
 | Overflow rate | ${metrics.overflowRate ?? 0} |
 | Model truncation suspects (silent) | ${metrics.model_truncation_suspects ?? 0} |
@@ -1438,7 +1518,7 @@ ${Object.entries(metrics.modelTruncationBySession ?? {}).sort((a, b) => b[1] - a
 ${projectRows}
 
 ## Requests by day
-| Day | Requests |
+| Day | Requests | SubCallErrors |
 |---|---:|
 ${dayRows}
 
@@ -1895,3 +1975,5 @@ if (process.argv[1] && process.argv[1].endsWith('capture-digest.mjs')) {
     process.exitCode = 1;
   });
 }
+
+

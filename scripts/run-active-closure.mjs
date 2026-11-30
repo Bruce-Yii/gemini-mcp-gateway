@@ -59,6 +59,7 @@ const str = (value) => (typeof value === 'string' ? value : '');
 const arr = (value) => (Array.isArray(value) ? value : []);
 
 export const USAGE = `usage: run-active-closure.mjs --active-input <active.json> [--raw <verbatim.txt>]
+       or: run-active-closure.mjs --existing <docs/eval/active-eval-<x>.json> [--label <slug>]
   (--last-minutes <n> | --since <ISO> --until <ISO>)   # default: window.from/to of the active record
   [--store work/capture-store] [--bundle <envelopes.ndjson>]
   [--out-dir docs/eval] [--work-dir work/active-closure/<date>]
@@ -164,6 +165,8 @@ export function parseClosureArgs(argv = []) {
   };
   const options = {
     activeInput: valueOf('--active-input') ?? '',
+    existing: valueOf('--existing') ?? '',
+    label: valueOf('--label') ?? '',
     raw: valueOf('--raw') ?? '',
     store: valueOf('--store') || DEFAULT_STORE,
     bundle: valueOf('--bundle') ?? '',
@@ -310,7 +313,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     stdout(USAGE);
     return 0;
   }
-  if (!options.activeInput) {
+  if (!options.activeInput && !options.existing) {
     stderr(USAGE);
     return 2;
   }
@@ -345,6 +348,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     return 2;
   }
   const dateLabel = options.date || window.from.slice(0, 10);
+  const labelSuffix = str(options.label).trim() ? `-${str(options.label).trim()}` : '';
   const outDir = options.outDir;
   const workDir = options.workDir || join('work', 'active-closure', dateLabel);
   const candidatesOut = options.candidatesOut || join('work', 'candidates-updated.json');
@@ -400,23 +404,39 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   };
 
   // ① record-active-eval: verbatim raw text + structured JSON.
-  const activeEvalPath = join(outDir, `active-eval-${dateLabel}.json`);
-  const rawPath = options.raw || `${options.activeInput.replace(/\.json$/i, '')}.txt`;
-  if (options.raw && !existsSync(rawPath)) {
-    return fail(`--raw file not found: ${rawPath} (the verbatim active-eval text is mandatory)`);
+  //    With --existing the record was already landed (e.g. by a previous review);
+  //    re-recording would mint a new activeEvalId and orphan the passive pairing,
+  //    so the existing artifact is used verbatim.
+  let activeEvalPath;
+  let activeEval;
+  let recordedRawPath = null;
+  if (options.existing) {
+    activeEvalPath = options.existing;
+    activeEval = await readJsonIfAny(activeEvalPath);
+    if (!activeEval?.activeEvalId) {
+      return fail(`--existing ${activeEvalPath} is not a readable active-eval record`);
+    }
+    recordedRawPath = existsSync(`${activeEvalPath}.raw.txt`) ? `${activeEvalPath}.raw.txt` : null;
+    steps.push({ name: 'existing-active-eval', script: 'record-active-eval.mjs', code: 0, args: ['--existing', activeEvalPath], stdoutTail: '', stderrTail: '' });
+  } else {
+    activeEvalPath = join(outDir, `active-eval-${dateLabel}${labelSuffix}.json`);
+    const rawPath = options.raw || `${options.activeInput.replace(/\.json$/i, '')}.txt`;
+    if (options.raw && !existsSync(rawPath)) {
+      return fail(`--raw file not found: ${rawPath} (the verbatim active-eval text is mandatory)`);
+    }
+    const recordArgs = ['--input', options.activeInput, '--out', activeEvalPath];
+    if (existsSync(rawPath)) recordArgs.push('--raw', rawPath);
+    if (options.now) recordArgs.push('--now', options.now);
+    const recordStep = await runStep('record-active-eval', 'record-active-eval.mjs', recordArgs);
+    if (recordStep.code !== 0) {
+      return fail(`record-active-eval exited ${recordStep.code}; fix the active record before any passive comparison. ${recordStep.stderrTail || recordStep.stdoutTail}`.trim());
+    }
+    activeEval = await readJsonIfAny(activeEvalPath);
+    if (!activeEval?.activeEvalId) {
+      return fail(`record-active-eval did not write a valid active-eval record at ${activeEvalPath}`);
+    }
+    recordedRawPath = existsSync(`${activeEvalPath}.raw.txt`) ? `${activeEvalPath}.raw.txt` : null;
   }
-  const recordArgs = ['--input', options.activeInput, '--out', activeEvalPath];
-  if (existsSync(rawPath)) recordArgs.push('--raw', rawPath);
-  if (options.now) recordArgs.push('--now', options.now);
-  const recordStep = await runStep('record-active-eval', 'record-active-eval.mjs', recordArgs);
-  if (recordStep.code !== 0) {
-    return fail(`record-active-eval exited ${recordStep.code}; fix the active record before any passive comparison. ${recordStep.stderrTail || recordStep.stdoutTail}`.trim());
-  }
-  const activeEval = await readJsonIfAny(activeEvalPath);
-  if (!activeEval?.activeEvalId) {
-    return fail(`record-active-eval did not write a valid active-eval record at ${activeEvalPath}`);
-  }
-  const recordedRawPath = existsSync(`${activeEvalPath}.raw.txt`) ? `${activeEvalPath}.raw.txt` : null;
 
   // ② analyze-captures: local store window slice (0 R2 GET) + mandatory model call.
   let envelopes;
@@ -429,15 +449,15 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   const windowBundle = join(workDir, 'window-envelopes.ndjson');
   await writeFile(windowBundle, encodeEnvelopeBundle(windowEnvelopes), 'utf8');
   const analyzerDir = join(workDir, 'analyzer');
-  const analyzeArgs = buildAnalyzeArgs({ windowBundle, analyzerDir, dateLabel });
+  const analyzeArgs = buildAnalyzeArgs({ windowBundle, analyzerDir, dateLabel: `${dateLabel}${labelSuffix}` });
   try {
     assertAnalyzeArgsAreLocal(analyzeArgs);
   } catch (error) {
     return fail(error.message, 1, { activeEvalId: activeEval.activeEvalId });
   }
   const analyzeStep = await runStep('analyze-captures', 'analyze-captures.mjs', analyzeArgs);
-  const analyzerOutputPath = join(analyzerDir, `analyzer-output-${dateLabel}.json`);
-  const analyzerInputPath = join(analyzerDir, `analyzer-input-${dateLabel}.json`);
+  const analyzerOutputPath = join(analyzerDir, `analyzer-output-${dateLabel}${labelSuffix}.json`);
+  const analyzerInputPath = join(analyzerDir, `analyzer-input-${dateLabel}${labelSuffix}.json`);
   const analyzerArtifact = await readJsonIfAny(analyzerOutputPath);
   const analyzerRun = analyzerRunOf(analyzerArtifact);
   const llmExecuted = analyzerRun?.llmExecuted === true;
@@ -462,7 +482,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   }
 
   // ③ compare-active-passive: closure gate + missed split.
-  const compareOut = join(outDir, `active-passive-${dateLabel}.json`);
+  const compareOut = join(outDir, `active-passive-${dateLabel}${labelSuffix}.json`);
   const compareArgs = ['--active', activeEvalPath, '--passive', analyzerOutputPath, '--out', compareOut, '--json'];
   if (blockedMode) compareArgs.push('--infra-blocked-reason', infraBlockedReason);
   const compareStep = await runStep('compare-active-passive', 'compare-active-passive.mjs', compareArgs);

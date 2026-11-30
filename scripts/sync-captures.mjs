@@ -43,10 +43,27 @@ function tsOf(envelope) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Day prefixes (UTC) that overlap [now - retainMinutes, now]. */
+/**
+ * Day prefixes (UTC) that overlap [now - retainMinutes, now].
+ *
+ * Every calendar day in the range must be enumerated: returning only the first
+ * and the last day silently skipped the middle days (a 7-day sync fetched day 1
+ * and day 7, so a multi-day retrospective saw almost nothing). Iterate the UTC
+ * calendar one day at a time; a 0-minute retain window still yields one day.
+ */
 export function dayPrefixes(retainMinutes, now = new Date()) {
-  const start = new Date(now.getTime() - retainMinutes * 60 * 1000);
-  const days = new Set([start.toISOString().slice(0, 10), now.toISOString().slice(0, 10)]);
+  const minutes = Number.isFinite(Number(retainMinutes)) ? Math.max(0, Number(retainMinutes)) : 0;
+  const start = new Date(now.getTime() - minutes * 60 * 1000);
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const days = new Set();
+  // Guard against absurd windows (e.g. a typo of 100000000 minutes) exploding
+  // into tens of thousands of prefixes.
+  const MAX_DAYS = 366;
+  while (cursor.getTime() <= end && days.size < MAX_DAYS) {
+    days.add(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
   return [...days].sort();
 }
 

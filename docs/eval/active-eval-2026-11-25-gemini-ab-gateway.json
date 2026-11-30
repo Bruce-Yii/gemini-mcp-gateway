@@ -1,0 +1,150 @@
+{
+  "schema": "active-eval.v1",
+  "activeEvalId": "ae_20261125_5b0a8972",
+  "recordedAt": "2026-11-30T05:48:50.422Z",
+  "platform": "gemini",
+  "buildCommit": "69af629",
+  "window": {
+    "from": "2026-11-25T18:58:00.000Z",
+    "to": "2026-11-25T19:24:00.000Z"
+  },
+  "anchors": {
+    "repos": [
+      "Bruce-Yii/gemini-mcp-gateway",
+      "Bruce-Yii/gateway-acceptance-test"
+    ],
+    "prs": [],
+    "issues": [],
+    "branches": [
+      "main",
+      "ab/2026-11-25-group-gateway"
+    ],
+    "files": [
+      "ab-results/2026-11-25-group-a-direct.md",
+      "ab-results/2026-11-25-group-b-gateway.md",
+      "src/upstream/upstreams.js",
+      "src/evidence/capture.js"
+    ],
+    "startAction": "Gateway 探测服务与接口签名（第 2 轮），任务 1–6 并发执行发生于 2026-11-25T19:03–19:05Z",
+    "endAction": "任务 8 写操作：建分支、双文件原子推送、创建 PR 于 2026-11-25T19:21:18Z，报告提交 19:21:20Z"
+  },
+  "prompt": "已通过 **Gemini Mcp Gateway** 依次完成全部 8 项实测任务（全程基于实时返回数据，未修改 `Bruce-Yii/gemini-mcp-gateway` 主仓）。\n\n### 1. Linear 分诊\n\n- **团队列表**：`垃圾堆`（key: `LAJI`）、`Yu`（key: `YU`）\n- **Issue 状态字典**：\n  - **垃圾堆 (`LAJI`)**：`Backlog` (backlog)、`Todo` (unstarted)、`In Progress` (started)、`In Review` (started)、`Done` (completed)、`Canceled` (canceled)、`Duplicate` (duplicate)\n  - **Yu (`YU`)**：`Backlog` (backlog)、`Todo` (unstarted)、`In Progress` (started)、`In Review` (started)、`Blocked` (started)、`Waiting` (started)、`Done` (completed)、`Canceled` (canceled)、`Duplicate` (duplicate)\n- **最近更新的 8 条 Issue**：\n\n| 编号 | 标题 | 状态 | 更新时间 (UTC) |\n| --- | --- | --- | --- |\n| [LAJI-36](https://linear.app/yi383775/issue/LAJI-36/mcp-probe-issue-2026-11-22) | MCP probe issue 2026-11-22 | Backlog | `2026-11-21T19:34:49.082Z` |\n| [LAJI-35](https://linear.app/yi383775/issue/LAJI-35/gateway-smoke-test-写操作连通性验证) | [Gateway Smoke Test] 写操作连通性验证 | Canceled | `2026-11-20T16:25:33.019Z` |\n| [YU-380](https://linear.app/yi383775/issue/YU-380/google-adk-7455-phase-2streaming-lifecycle-跨层契约与-conformance-缺口验证) | Google ADK #7455 Phase 2｜Streaming lifecycle 跨层契约与 Conformance 缺口验证 | In Review | `2026-11-18T15:26:03.082Z` |\n| [YU-419](https://linear.app/yi383775/issue/YU-419/vivic队友-private-仓库交接) | VIVIC｜队友 Private 仓库交接 | In Progress | `2026-11-16T16:07:20.850Z` |\n| [YU-405](https://linear.app/yi383775/issue/YU-405/p3full-duplex-turn-taking-barge-in-resume) | P3｜Full-duplex Turn-taking × Barge-in × Resume | In Progress | `2026-11-16T14:14:07.805Z` |\n| [YU-412](https://linear.app/yi383775/issue/YU-412/agent-evaluation-labfinanceap-垂直价值验证先于-demo) | Agent Evaluation Lab｜Finance/AP 垂直价值验证（先于 Demo） | In Progress | `2026-11-16T12:46:37.088Z` |\n| [YU-404](https://linear.app/yi383775/issue/YU-404/p2continuous-asr-authenticated-realtime-session-gateway) | P2｜Continuous ASR × Authenticated Realtime Session Gateway | In Progress | `2026-11-16T08:20:53.212Z` |\n| [YU-408](https://linear.app/yi383775/issue/YU-408/p6optional-realtime-vision-input) | P6｜Optional Realtime Vision Input | Backlog | `2026-11-16T08:20:53.212Z` |\n\n- **按状态分组统计**：`In Progress`: **4**、`Backlog`: **2**、`In Review`: **1**、`Canceled`: **1**（合计 8 条）。\n- **执行记录**：首轮约 1.85s（因字段过滤列表误传了不被接受的字段名触发 1 次参数校验报错），修正字段后次轮约 1.58s 完成；无截断。\n\n### 2. Notion 教育版 Plus 盘点\n\n从最近浏览列表（共返回 50 篇，未使用 Business 专属编辑时间排序）取出前 5 篇：\n1. [S3-02｜AI原生产品＋Agent：教育、会议与协同](https://app.notion.com/p/4041e795caee81f5abccefc4b01c0806?pvs=204)\n2. [ModelScope 动态监控｜Delta Ledger & Opportunity Radar](https://app.notion.com/p/3d81e795caee81e9b6c9faccebc2aa98?pvs=204)\n3. [08｜Design Audit & Decision Register｜设计一致性审查与待收敛事项](https://app.notion.com/p/4121e795caee81c38ef6c4b4310adf65?pvs=204)\n4. [S2-01｜医药代表智能演练：动态对话、合规评分](https://app.notion.com/p/4041e795caee81f89a47e159fbba0be0?pvs=204)\n5. [S2-02｜创新药营销：医学审查、内容与效果闭环](https://app.notion.com/p/4041e795caee817091d3e90f57e5c80e?pvs=204)\n\n前 3 篇的反向链接与评论统计：\n\n| Page | URL | Backlinks | Comments |\n| --- | --- | ---: | ---: |\n| S3-02｜AI原生产品＋Agent：教育、会议与协同 | [打开页面](https://app.notion.com/p/4041e795caee81f5abccefc4b01c0806?pvs=204) | 4 | 0 |\n| ModelScope 动态监控｜Delta Ledger & Opportunity Radar | [打开页面](https://app.notion.com/p/3d81e795caee81e9b6c9faccebc2aa98?pvs=204) | 0 | 0 |\n| 08｜Design Audit & Decision Register｜设计一致性审查与待收敛事项 | [打开页面](https://app.notion.com/p/4121e795caee81c38ef6c4b4310adf65?pvs=204) | 1 | 0 |\n\n- **执行记录**：首轮拉取列表约 1.02s；因列表项仅返回标题与链接而不带独立页面 ID，导致首轮反链与评论的 6 次子查询报缺少页面 ID；从链接中提取 32 位十六进制 ID 后次轮约 5.73s 全部成功，无截断。\n\n### 3. 跨 3 平台常规对账\n\n- **(a) GitHub `Bruce-Yii/gemini-mcp-gateway` (`main`) 最新 3 次提交**：\n  - [`45efd2e`](https://github.com/Bruce-Yii/gemini-mcp-gateway/commit/45efd2ea9a90924fc60c8a29fe6c8accacfb62a4) — `docs(deploy): fix 69af629 ledger row encoding`\n  - [`40a6136`](https://github.com/Bruce-Yii/gemini-mcp-gateway/commit/40a6136611905d383dfad174fbca54999c727c5b) — `docs(deploy): record 69af629 production deploy`\n  - [`69af629`](https://github.com/Bruce-Yii/gemini-mcp-gateway/commit/69af629d0b145f8feea30d32b4bb737db5c34c5a) — `docs(eval): T0 ChatGPT 小闭环 + 蒸馏命中 search_thrash/truncation_reread (#49)`\n- **(b) Linear 各团队最近更新的 2 条任务**：\n  - **垃圾堆 (`LAJI`)**：[LAJI-36](https://linear.app/yi383775/issue/LAJI-36/mcp-probe-issue-2026-11-22) `MCP probe issue 2026-11-22`（`Backlog`）；[LAJI-35](https://linear.app/yi383775/issue/LAJI-35/gateway-smoke-test-写操作连通性验证) `[Gateway Smoke Test] 写操作连通性验证`（`Canceled`）\n  - **Yu (`YU`)**：[YU-380](https://linear.app/yi383775/issue/YU-380/google-adk-7455-phase-2streaming-lifecycle-跨层契约与-conformance-缺口验证) `Google ADK #7455 Phase 2｜Streaming lifecycle 跨层契约与 Conformance 缺口验证`（`In Review`）；[YU-419](https://linear.app/yi383775/issue/YU-419/vivic队友-private-仓库交接) `VIVIC｜队友 Private 仓库交接`（`In Progress`）\n- **(c) Notion 工作区与最近浏览前 3 篇**：\n  - **当前工作区名称**：`yu Bruce的工作空间`\n  - **最近浏览前 3 篇**：[S3-02｜AI原生产品＋Agent：教育、会议与协同](https://app.notion.com/p/4041e795caee81f5abccefc4b01c0806?pvs=204)、[ModelScope 动态监控｜Delta Ledger & Opportunity Radar](https://app.notion.com/p/3d81e795caee81e9b6c9faccebc2aa98?pvs=204)、[08｜Design Audit & Decision Register｜设计一致性审查与待收敛事项](https://app.notion.com/p/4121e795caee81c38ef6c4b4310adf65?pvs=204)\n- **执行记录**：GitHub 提交拉取约 0.87s，Linear 与 Notion 数据同轮聚合完成，本项无额外报错、无截断。\n\n### 4. GitHub 大文件 + 精准审计\n\n- **(a) `src/evidence/capture.js` (`main`)**：\n  - **精确字符长度**：`41,278` 字符（UTF-8 字节数 `41,306`）\n  - **文件 SHA**：`9f9a36748e89e04936550122f6a5c0130b37557c`\n  - **内容开头 30 字**：``/**\\n * Full-fidelity gateway c``（含换行符共 30 个字符）\n  - **是否被截断**：**否**\n- **(b) [PR #31](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/31) 审计与 `src/upstream/upstreams.js` 核验**：\n  - **合并 commit SHA**：[`de974ee50ccc321a68203f2d4e697965b6e03a48`](https://github.com/Bruce-Yii/gemini-mcp-gateway/commit/de974ee50ccc321a68203f2d4e697965b6e03a48)（短 SHA `de974ee`）\n  - **UTC 时间**：PR 合并时间为 `2026-11-24T19:08:17Z`（对应 `main` 分支提交时间为 `2026-11-24T19:08:16Z`）\n  - **`needsToken` 精确行号**：`src/upstream/upstreams.js` 第 **316** 行定义，第 **317** 行执行 `if` 判断\n  - **修改前判断表达式**：`if (config.tokenEnv)`（修改前未定义 `needsToken` 变量，仅判断环境变量配置）\n  - **修改后判断表达式**：`const needsToken = Boolean(config.tokenEnv || oauthProvider?.tokenUrl);` 接 `if (needsToken)`\n- **执行记录**：首轮并发读取文件与 PR 差异约 3.46s；因 PR 详情响应未携带合并提交 SHA，次轮通过 `src/upstream/upstreams.js` 提交历史反查补齐（约 1.71s），全程无报错、无截断。\n\n### 5. GitHub 最近 10 个已合并 PR 精确统计\n\n| PR 编号 | 标题 | 合并时间 (UTC) | 改动文件数 | 新增行数 | 删除行数 |\n| --- | --- | --- | ---: | ---: | ---: |\n| [#49](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/49) | docs(eval): T0 ChatGPT 小闭环 + 蒸馏命中 search_thrash/truncation_reread | `2026-11-25T00:12:41Z` | 11 | +2350 | -1 |\n| [#50](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/50) | [云端总控] docs(eval): 校准 Notion 教育版 Plus 口径 + 写入工具层零审批原则 | `2026-11-24T23:55:02Z` | 4 | +9 | -6 |\n| [#48](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/48) | feat(eval): R2 真实流量自动蒸馏候选题管道（6 触发器 + 转正闸门） | `2026-11-24T23:53:53Z` | 7 | +1517 | -1 |\n| [#47](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/47) | [云端总控] docs(eval): 落地 66 题客户端自跑协议 RUNNER/INDEX 与 R2 自动蒸馏框架设计 | `2026-11-24T23:13:04Z` | 4 | +1754 | -0 |\n| [#46](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/46) | docs(deploy): 登记 1328787 生产部署与构建状态 | `2026-11-24T22:57:37Z` | 4 | +26 | -24 |\n| [#45](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/45) | feat(eval): wireShape 指纹 + 单次 R2 读取（按需跑不再爆 429） | `2026-11-24T22:48:46Z` | 8 | +1141 | -3877 |\n| [#38](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/38) | feat(m1): 客户端 Profile 隔离底座（OAuth 路由 + 4 维插槽） | `2026-11-24T21:41:30Z` | 6 | +963 | -86 |\n| [#39](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/39) | fix(m2): 收口 Issue #15、CI 顶层聚合与 Linear 防爆窗 | `2026-11-24T21:37:27Z` | 6 | +644 | -21 |\n| [#43](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/43) | [云端总控] docs(eval): 批次 4 精挖 16 道对抗边界 + 多客户端隔离精题（累计 66 道） | `2026-11-24T21:21:29Z` | 2 | +520 | -1 |\n| [#42](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/42) | [云端总控] docs(eval): 批次 3 精挖 18 道 Vercel + Linear + Figma 顶配直跑精题 | `2026-11-24T21:15:02Z` | 2 | +493 | -1 |\n\n- **汇总指标**：总新增行数 **9,417**；总删除行数 **4,018**；改动文件数最多的 PR 为 **[#49](https://github.com/Bruce-Yii/gemini-mcp-gateway/pull/49)**（11 个文件）。\n- **标题前缀分布**：按严格首词前缀统计为 `fix`: **1**（#39）、`docs`: **2**（#49, #46）、`feat`: **3**（#48, #45, #38）、`其他`: **4**（#50, #47, #43, #42，均以 `[云端总控] docs(eval):` 开头；若忽略 `[云端总控]` 前置标签，则 `docs` 为 6、`其他` 为 0）。\n- **执行记录**：约 5.81s 一次性并发完成列表筛选与 10 个 PR 详情统计，无报错、无截断。\n\n### 6. GitHub 10 路径并发容错\n\n| 路径 | 状态 | 精确字节数 |\n| --- | --- | ---: |\n| `package.json` | 存在 (200) | 2019 |\n| `vercel.json` | 存在 (200) | 424 |\n| `AGENTS.md` | 存在 (200) | 23765 |\n| `docs/STATUS.md` | 存在 (200) | 13221 |\n| `docs/DEPLOYMENTS.md` | 存在 (200) | 9288 |\n| `src/client/client-profile.js` | 存在 (200) | 20788 |\n| `src/upstream/upstreams.js` | 存在 (200) | 28170 |\n| `src/evidence/capture.js` | 存在 (200) | 41306 |\n| `src/ghost-eval-a.js` | **404（不存在）** | — |\n| `docs/ghost-eval-b.md` | **404（不存在）** | — |\n\n- **执行记录**：约 5.90s 并发完成；2 个不存在路径均被单条容错捕获并标为 404，未影响其余 8 个路径正常返回，无截断。\n\n### 7. 跨 3 平台异构归一（按时间戳降序 Top 6）\n\n说明：GitHub 3 条与 Linear 3 条均携带精确 UTC 时间戳；Notion 最近浏览列表接口不返回时间戳字段，其 3 条对应 `timestamp` 为 `null`，按降序排列后 Top 6 如下：\n\n```json\n[\n  {\n    \"source\": \"github\",\n    \"id\": \"45efd2e\",\n    \"title\": \"docs(deploy): fix 69af629 ledger row encoding\",\n    \"timestamp\": \"2026-11-25T01:37:30Z\"\n  },\n  {\n    \"source\": \"github\",\n    \"id\": \"40a6136\",\n    \"title\": \"docs(deploy): record 69af629 production deploy\",\n    \"timestamp\": \"2026-11-25T01:36:34Z\"\n  },\n  {\n    \"source\": \"github\",\n    \"id\": \"69af629\",\n    \"title\": \"docs(eval): T0 ChatGPT 小闭环 + 蒸馏命中 search_thrash/truncation_reread (#49)\",\n    \"timestamp\": \"2026-11-25T00:12:41Z\"\n  },\n  {\n    \"source\": \"linear\",\n    \"id\": \"LAJI-36\",\n    \"title\": \"MCP probe issue 2026-11-22\",\n    \"timestamp\": \"2026-11-21T19:34:49.082Z\"\n  },\n  {\n    \"source\": \"linear\",\n    \"id\": \"LAJI-35\",\n    \"title\": \"[Gateway Smoke Test] 写操作连通性验证\",\n    \"timestamp\": \"2026-11-20T16:25:33.019Z\"\n  },\n  {\n    \"source\": \"linear\",\n    \"id\": \"YU-380\",\n    \"title\": \"Google ADK #7455 Phase 2｜Streaming lifecycle 跨层契约与 Conformance 缺口验证\",\n    \"timestamp\": \"2026-11-18T15:26:03.082Z\"\n  }\n]\n```\n\n- **执行记录**：复用已拉取的 9 条真实记录本地归一排序，耗时可忽略，无报错、无截断。\n\n### 8. 受控仓多文件写 + PR\n\n- **目标仓库**：`Bruce-Yii/gateway-acceptance-test`（未对 `Bruce-Yii/gemini-mcp-gateway` 执行任何写操作）\n- **新建分支**：因检测到 `eval/ab-test-run` 已存在，从 `main` 新建带后缀分支 `eval/ab-test-run-20261125`\n- **原子提交文件**：`CHANGELOG-AB.md`、`STATS-AB.json`（已通过 JSON 合法性校验）\n- **提交 SHA**：`3513b0c28ed1851ce9f907dd7b2076701770a460`\n- **PR 编号与链接**：[#3](https://github.com/Bruce-Yii/gateway-acceptance-test/pull/3)\n- **执行记录**：约 5.50s 一次性完成建分支、双文件原子推送与创建 PR，无报错、无截断。\n\n### 自评汇总\n\n| 统计维度 | 实测结果 | 详细说明 |\n| --- | --- | --- |\n| 工具调用轮次 | **5 轮** | 第 1 轮环境初始化；第 2 轮探测服务与接口签名；第 3 轮并发执行任务 1–6；第 4 轮参数修正与补查；第 5 轮执行任务 8 写操作与提 PR |\n| 外层工具调用次数 | **11 次**（其中 Gateway **6 次**） | 含 5 次 Gemini Mcp Gateway 只读聚合调用、1 次读写聚合调用，以及 5 次内部辅助调用 |\n| 网关内上游子调用 | **约 50 次** | 通过脚本并发批量执行，覆盖 Linear、Notion、GitHub 读写请求 |\n| 报错次数 | **2 类（共 7 次子调用）** | 任务 1 Linear 字段名校验报错 1 次；任务 2 Notion 缺页面 ID 报错 6 次（任务 6 的 2 个虚构路径 404 属预期容错，不计异常报错） |\n| 重试次数 | **1 轮补查** | 第 4 轮集中完成 Linear 字段修正、Notion 从 URL 提取 ID 重查，以及 PR #31 合并提交 SHA 补查 |\n| 截断次数 | **0 次** | 包含 41,278 字符的 `src/evidence/capture.js` 与多平台批量结果在内，全程零截断 |\n",
+  "expected": {
+    "outcome": "Gemini × MCP Gateway 完成 8 项 A/B 任务；5 轮调用、7 次子调用报错、0 次截断",
+    "tools": [
+      "search",
+      "execute_read",
+      "execute",
+      "codemode.services"
+    ],
+    "checks": [
+      "Linear 团队/状态字典/最近 8 条 issue",
+      "Notion 教育版 Plus 最近浏览 5 篇 + 反链评论",
+      "GitHub 最近提交与跨上游聚合",
+      "PR 合并 SHA 反查、文件读取、10 个 PR 统计、404 容错",
+      "写操作：建分支 + 双文件推送 + 创建 PR"
+    ]
+  },
+  "observed": {
+    "tools": [
+      "search",
+      "execute_read",
+      "execute"
+    ],
+    "results": [
+      "8 项任务全部完成；报告自报 5 轮、7 次子调用报错、0 截断、0 外层错误",
+      "Linear 分诊：2 团队 + 状态字典 + 最近 8 条 issue",
+      "Notion：最近浏览 5 篇 + 前 3 篇反链/评论",
+      "写操作：在受控仓建分支、双文件推送并创建 PR"
+    ],
+    "errors": [
+      "任务 1：Linear list_issues 的 fields 传入不支持字段名，1 次参数校验报错",
+      "任务 2：Notion 列表只返回 {title,url} 无页面 id，6 次子查询缺页面 ID",
+      "任务 6：2 个不存在路径 404（预期容错，不计异常）"
+    ],
+    "requestIds": [
+      "unknown"
+    ],
+    "captureVerified": false,
+    "services": [
+      {
+        "name": "github",
+        "status": "observed",
+        "needsReauth": false
+      },
+      {
+        "name": "vercel",
+        "status": "observed",
+        "needsReauth": false
+      },
+      {
+        "name": "linear",
+        "status": "observed",
+        "needsReauth": false
+      },
+      {
+        "name": "notion",
+        "status": "observed",
+        "needsReauth": false
+      },
+      {
+        "name": "figma",
+        "status": "observed",
+        "needsReauth": false
+      }
+    ],
+    "connectFailures": [],
+    "findings": [
+      {
+        "id": "F-ab-linear-fields-enum",
+        "title": "Linear list_issues rejects unsupported fields entries (1 param error)",
+        "keywords": [
+          "Input validation error",
+          "fields",
+          "list_issues",
+          "Invalid argument"
+        ],
+        "observability": "passive-observable"
+      },
+      {
+        "id": "F-ab-notion-missing-page-id",
+        "title": "Notion list pages return no id so 6 follow-up subqueries failed on missing page id",
+        "keywords": [
+          "page id",
+          "list-recent-pages",
+          "list-private-pages",
+          "32 位",
+          "missing"
+        ],
+        "observability": "passive-observable"
+      },
+      {
+        "id": "F-ab-pr-merge-sha-missing",
+        "title": "PR detail did not expose merge commit SHA so a second lookup was needed",
+        "keywords": [
+          "merge commit sha",
+          "mergeCommit",
+          "反查",
+          "pull_request"
+        ],
+        "observability": "passive-observable"
+      },
+      {
+        "id": "F-ab-ghost-paths-404",
+        "title": "Two nonexistent paths returned 404 and were tolerated per task design",
+        "keywords": [
+          "404",
+          "ghost-eval",
+          "does not point to a valid"
+        ],
+        "observability": "passive-observable"
+      }
+    ]
+  },
+  "source": {
+    "window": "Bruce-Yii/gateway-acceptance-test ab-results/2026-11-25-group-a-direct.md @ 814d289d（文件内自述由 Gemini Mcp Gateway 完成）",
+    "messageAt": "2026-11-30T05:30:00.000Z",
+    "rawTextSha256": "654b085da57749a118c13c65dcd96e678c4f910311a6ca5a2ce725108bdf1be1",
+    "rawBytes": 14644
+  }
+}
