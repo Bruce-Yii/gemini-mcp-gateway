@@ -15,14 +15,14 @@
 - **生产已部署 `2f87f59`**（2026-11-25 09:35 手动 `vercel --prod`，带 `VERCEL_GIT_COMMIT_SHA` 与 `--meta githubCommitSha`）：`https://gemini-mcp-gateway.vercel.app` healthz 已核 `commit=2f87f59…` / `buildHash=cd77e299…` / `builtAt=2026-11-30T02:31:00.000Z`；`deploymentId=dpl_GdnUytvq7WGgAc2hXcuqnZMk7xPy`；Vercel API 实查 deployment `meta.githubCommitSha=2f87f59c320ff054bb19d4ab7df78f21094c9b92`（AT-XU-01 的 SHA 可追溯缺口本构建已消除）。
   本次构建包含 PR #28/#30/#31/#32/#33/#38/#39/#45：Notion 网关 OAuth 运行时修复、评测五根因、周报改 scorecard、客户端 Profile 隔离（OAuth client_id → profile）、Issue #15 契约收口、评测单次读取 + 增量同步。
 - **`main=2f87f59`**，与生产同一构建；后续 commit 未部署。
-- **线上上游实况（最近一次双端实测：2026-11-24T19:16Z Gemini / 19:23Z ChatGPT，构建 `42caaf2`）**：5 大上游全部 `observed`——GitHub 42 / Vercel 73 / Notion 53 / Figma 47 / Linear 27（合计 **242 tools**）；`linear__list_teams` 与 `notion__notion_get_self` 均返回真实数据。`69af629` 的 services 状态以一次真实客户端调用复验为准。
+- **线上上游实况（最近一次双端实测：2026-11-24T19:16Z Gemini / 19:23Z ChatGPT，构建 `42caaf2`）**：5 大上游全部 `observed`——GitHub 42 / Vercel 73 / Notion 53 / Figma 47 / Linear 27（合计 **242 tools**）；`linear__list_teams` 与 `notion__notion_get_self` 均返回真实数据。`2f87f59` 的 services 状态以一次真实客户端调用复验为准。
 - **入站安全变量名**（只记名字，严禁记录值）：生产已生效 `OAUTH_APPROVE_PASSPHRASE`（PR #26，consent 审批口令；缺失/错误 403 不落 code）、`ALLOW_DCR_FOR_CHATGPT=1`（ChatGPT DCR 显式 carve-out）、`UPSTREAM_OAUTH_ADMIN_KEY`（`/upstream/oauth/start` 管理入口）；`CLIENT_PLATFORM_OAUTH_MAP` 已追加 ChatGPT 客户端 → `chatgpt` 映射（值不记录）。
 - **旧凭据清理/轮换延后**：等 Notion 8h/72h 稳定观测通过后，再移除旧 DSH Notion 连接与旧 `NOTION_*`/`LINEAR_*` refresh env，并轮换暴露过的 Linear PAT；**当前不要删**（见 §2 与 `docs/AUTH-READY.md` §1.9）。
 - **工具层零审批原则（2026-11-25 用户拍板）**：网关不管是什么上游、什么客户端，在工具调用层均**不设任何审批、不做额外授权拦截或弹窗审批实验**（放行策略由用户在各客户端 MCP 管理界面自行设置；公网入站 OAuth 防盗锁 `OAUTH_APPROVE_PASSPHRASE` 属端点防盗用，保留不动）。Notion 当前账号为教育版 Plus，常规评测不依赖 Business 专属筛选。
 - **push 自动 production 部署仍关闭**（`git.deploymentEnabled.main=false`，`05f607c` 起已多次复核）；branch push 仍生成 preview。
 - 独立审查见 `docs/OPEN-SOURCE/INDEPENDENT-REVIEW-2026-11-24.md`。
 - **工作区全量测试以最近一次 lead 跑出的结果为准**；不要用其他 agent 的中间态。
-  当前基线：`1644 tests / 1638 pass / 0 fail / 6 todo`（2026-11-25 lead 在 `main 69af629` 实跑；勿引用 PR/子代理数字）。
+  当前基线：`1644 tests / 1638 pass / 0 fail / 6 todo`（2026-11-25 lead 在 `main 2f87f59` 实跑；勿引用 PR/子代理数字）。
 - **不找用户反复要授权**：授权只有在 `docs/AUTH-READY.md` 全绿后才发起；
   当前明确 **NOT READY**（Notion 已在线实测通过但 8h/72h 稳定性观测未满、Vercel CIMD BLOCKED、旧凭据未清理）。
 - **OSS 未公开**：只有 `work/oss-release-staging` / `work/oss-release-repo`
@@ -51,9 +51,9 @@
   - OAuth 2.1 / RFC 9700：refresh token 绑定 client/grant，replay 会吊销整个 grant；
   - DSH 与网关必须是两个独立 client / 独立 grant；
   - 二选一：网关独立授权，或 DSH 做 token broker；**网关独立授权是唯一默认，Notion/Linear 生产已按此切换**。
-- **当前生产授权事实（`69af629`）**：
+- **当前生产授权事实（`2f87f59`）**：
   - Linear：`static_bearer` PAT，`url=https://mcp.linear.app/mcp`（全权限，2026-11-30 用户拍板放开），`tokenEnv=LINEAR_API_KEY`；不 refresh，上游 `/mcp` 实测 60 tools（含 24 个写工具）、`list_teams` 成功。
-  - Notion：网关自有 OAuth/DCR，v2 grant `owner=gateway`、`source=gateway-dcr`、`refresh=yes`；DSH 侧不再是 owner。PR #31 已合并并随 `69af629` 部署，2026-11-24T19:16Z（Gemini）与 19:23Z（ChatGPT）两端实测 53 tools `observed` 且 `notion__notion_get_self` 返回真实工作空间；当前进入 8h/72h 稳定性观测期。
+  - Notion：网关自有 OAuth/DCR，v2 grant `owner=gateway`、`source=gateway-dcr`、`refresh=yes`；DSH 侧不再是 owner。PR #31 已合并并随 `2f87f59` 部署，2026-11-24T19:16Z（Gemini）与 19:23Z（ChatGPT）两端实测 53 tools `observed` 且 `notion__notion_get_self` 返回真实工作空间；当前进入 8h/72h 稳定性观测期。
   - Vercel：OAuth-only，必须 `offline_access`；CIMD 被 AS 拒绝，BLOCKED。
   - Figma 等历史配置仍可能标 `grantOwner=dsh`；`owner=dsh` 只是迁移兼容值，不是产品 owner 类型；完全态 owner 见 `docs/FRAMEWORK-FULL.md`。
 - 网关 token 记录必须带：
@@ -248,7 +248,7 @@ online-feedback.v1 记录
 
 ## 9. 当前不要做的事
 
-- 不要把“`69af629` 已部署”写成“Notion / M4 已验收”：生产构建可追溯，但 runtime/8h/72h 未测；
+- 不要把“`2f87f59` 已部署”写成“Notion / M4 已验收”：生产构建可追溯，但 runtime/8h/72h 未测；
 - 不要在云端实测前声称 Notion 已恢复；若 `services()` 仍 offline，按新证据记录，不得沿用旧结论；
 - 不要删除旧 DSH Notion 连接 / 旧 `NOTION_*`/`LINEAR_*` refresh env，也不要轮换 Linear PAT（等 Notion 8h/72h 观测通过）；
 - 不要打印、记录或提交任何 passphrase / admin key / PAT / client secret 值（只写变量名）；
