@@ -58,7 +58,7 @@
 ### 1.3 Provider method（每个 provider 都要单独确认）
 
 - [x] **Linear 生产走 `static_bearer`（PAT），且已实测可用** —
-  证据：配置 `authMode: static_bearer` + `tokenEnv: LINEAR_API_KEY` + `url: https://mcp.linear.app/mcp/readonly`（`config.example.json` 的 linear 上游条目与生产一致；`_authProvisioning` 里的 `LINEAR_PAT_STATIC` 只是脚本占位名）；
+  证据：配置 `authMode: static_bearer` + `tokenEnv: LINEAR_API_KEY` + `url: https://mcp.linear.app/mcp`（全权限）（`config.example.json` 的 linear 上游条目与生产一致；`_authProvisioning` 里的 `LINEAR_PAT_STATIC` 只是脚本占位名）；
   `f2002d9` 实测 2026-11-24T18:17Z：`linear` 27 tools，`codemode.linear__list_teams({ limit: 5 })` 返回真实团队（[active-eval 记录](eval/active-eval-2026-11-24-cloud-control.json)；`requestId: unknown`）。
   通过标准：不走 refresh；PAT 只存部署环境 Secret（值不记录），scope 尽量只读（`/mcp/readonly`）。
 - [x] **Linear PAT 已由 owner 创建并注入目标环境 Secret（不是聊天窗口临时贴 token）** —

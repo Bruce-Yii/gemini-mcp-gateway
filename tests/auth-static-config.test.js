@@ -19,7 +19,8 @@ test('linear uses an owner-created PAT via static_bearer', () => {
   const linear = server('linear');
   assert.equal(linear.authMode, STATIC_BEARER);
   assert.equal(linear.tokenEnv, 'LINEAR_API_KEY');
-  assert.equal(linear.url, 'https://mcp.linear.app/mcp/readonly');
+  assert.equal(linear.url, 'https://mcp.linear.app/mcp');
+  assert.deepEqual(linear.denyTools, [], 'full access: linear denies no tools');
   assert.equal(linear.refreshUrl, undefined);
   assert.equal(linear.refreshEnv, undefined);
   assert.equal(linear.clientIdEnv, undefined);
