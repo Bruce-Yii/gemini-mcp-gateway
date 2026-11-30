@@ -8,11 +8,6 @@ on:
     - cron: '7 * * * *'
     - cron: '0 2 * * *' # daily full-day scorecard, 10:00 Asia/Singapore
     - cron: '0 3 * * 1' # weekly review, 11:00 Asia/Singapore (previous 7 days)
-  push:
-    branches:
-      - fix/v1-eval-pipeline-polish
-    paths:
-      - .github/workflows/capture-daily.yml
   workflow_dispatch:
     inputs:
       last_minutes:
@@ -181,38 +176,6 @@ jobs:
             }
             console.log("free model executed: model=" + run.model + " at " + run.executedAt);
           ' "$OUT"
-      - name: TEMP closure chatgpt gate5 on push
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/v1-eval-pipeline-polish'
-        env:
-          ANALYZER_BASE_URL: ${{ secrets.ANALYZER_BASE_URL }}
-          ANALYZER_API_KEY: ${{ secrets.ANALYZER_API_KEY }}
-          ANALYZER_MODEL: ${{ secrets.ANALYZER_MODEL }}
-        run: |
-          set -euo pipefail
-          mkdir -p work/closure-output
-          node scripts/run-active-closure.mjs \
-            --existing docs/eval/active-eval-2026-11-25-chatgpt-gateway-gate5.json \
-            --label 2026-11-25-chatgpt-gateway-gate5 \
-            --since 2026-11-25T00:11:00Z --until 2026-11-25T00:21:00Z \
-            --store work/capture-store --out-dir docs/eval \
-            --report work/closure-output/chatgpt-gate5.json \
-            --candidates-out work/closure-output/chatgpt-gate5-candidates.json
-      - name: TEMP closure gemini ab gateway on push
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/v1-eval-pipeline-polish'
-        env:
-          ANALYZER_BASE_URL: ${{ secrets.ANALYZER_BASE_URL }}
-          ANALYZER_API_KEY: ${{ secrets.ANALYZER_API_KEY }}
-          ANALYZER_MODEL: ${{ secrets.ANALYZER_MODEL }}
-        run: |
-          set -euo pipefail
-          mkdir -p work/closure-output
-          node scripts/run-active-closure.mjs \
-            --existing docs/eval/active-eval-2026-11-25-gemini-ab-gateway.json \
-            --label 2026-11-25-gemini-ab-gateway \
-            --since 2026-11-25T18:58:00Z --until 2026-11-25T19:24:00Z \
-            --store work/capture-store --out-dir docs/eval \
-            --report work/closure-output/gemini-ab-gateway.json \
-            --candidates-out work/closure-output/gemini-ab-gateway-candidates.json
       - name: Run active closures with the real free model
         if: ${{ github.event.inputs.closure_records != '' }}
         env:
@@ -368,5 +331,6 @@ jobs:
             work/weekly
             docs/eval/weekly-*.md
           retention-days: 30
+
 
 
