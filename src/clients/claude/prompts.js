@@ -27,6 +27,15 @@ const EXECUTE_READ_COMPACT = 'Run READ-ONLY JavaScript via codemode.<tool>(args)
 
 const EXECUTE_COMPACT = 'Run JavaScript calling upstream tools via codemode.<tool>(args); process large results inside code and return only a summary. Example: async () => (await codemode.github__search_repositories({query:"x"})).total_count';
 
+/**
+ * A/B final polish (2026-11-25, B-group): the only two upstream parameter traps
+ * seen in the controlled A/B — a guessed Linear `fields` enum (1 error) and
+ * Notion list pages that carry no standalone `id` (6 errors). One short,
+ * self-contained line each. Deliberately duplicated per platform (Claude
+ * wording lives ONLY here; no prompt is imported across platforms).
+ */
+const PARAM_GOTCHAS = ' Param gotchas: Linear list_issues `fields` accepts only id, identifier, title, status, team, url, updatedAt (any other value is a parameter error). Notion list-recent-pages / list-private-pages return only {title,url} with NO standalone id — extract the trailing 32-hex id from the url before fetching the page/backlinks/comments.';
+
 /** Assemble the full execute guidance chain in its historical order. */
 function executeGuidance(context) {
   const g = context?.guidance ?? {};
@@ -36,6 +45,7 @@ function executeGuidance(context) {
     + String(g.actions ?? '')
     + String(g.ghHighFreq ?? '')
     + String(g.linearContext ?? '')
+    + PARAM_GOTCHAS
     + String(g.b15 ?? '')
     + String(g.b17 ?? '')
     + String(context?.servicesSuffix ?? '')

@@ -27,6 +27,32 @@ const EXECUTE_READ_COMPACT = 'Run READ-ONLY JavaScript via codemode.<tool>(args)
 
 const EXECUTE_COMPACT = 'Run JavaScript calling upstream tools via codemode.<tool>(args); process large results inside code and return only a summary. Example: async () => (await codemode.github__search_repositories({query:"x"})).total_count';
 
+/**
+ * A/B final polish (2026-11-25, B-group): the only two upstream parameter traps
+ * seen in the controlled A/B — a guessed Linear `fields` enum (1 error) and
+ * Notion list pages that carry no standalone `id` (6 errors). One short,
+ * self-contained line each. Deliberately duplicated per platform (ChatGPT
+ * wording lives ONLY here; no prompt is imported across platforms).
+ */
+const PARAM_GOTCHAS = ' Param gotchas: Linear list_issues `fields` accepts only id, identifier, title, status, team, url, updatedAt (any other value is a parameter error). Notion list-recent-pages / list-private-pages return only {title,url} with NO standalone id — extract the trailing 32-hex id from the url before fetching the page/backlinks/comments.';
+
+/**
+ * BC-014 / ChatGPT A/B (2026-11-25): that window burned 21 `search` calls
+ * (search_thrash) and hit 11 display-layer truncations. Two client-side
+ * nudges: (1) one search call can carry `queries` (up to 4 alternative
+ * phrasings) so discovery converges in one round; (2) keep returned payloads
+ * compact (the adapter's output budget is lower than the historical 20000).
+ */
+const SEARCH_FRUGALITY = ' Search efficiently: one call may pass `queries` (up to 4 alternative phrasings) — send every likely wording at once instead of 3–4 consecutive single-query searches; then move to execute_read.';
+
+/**
+ * BC-014 / ChatGPT A/B: 11 display-layer truncations in the 11-29 window. The
+ * adapter's own budget is also lower (src/clients/chatgpt/index.js); this line
+ * tells the model what that means in practice so it filters fields inside the
+ * sandbox instead of returning whole upstream pages.
+ */
+const OUTPUT_FRUGALITY = ' Keep the return value compact: this client truncates long tool displays, so return only the fields the answer needs (pick fields / map to small objects) instead of a whole upstream page.';
+
 /** Assemble the full execute guidance chain in its historical order. */
 function executeGuidance(context) {
   const g = context?.guidance ?? {};
@@ -36,6 +62,9 @@ function executeGuidance(context) {
     + String(g.actions ?? '')
     + String(g.ghHighFreq ?? '')
     + String(g.linearContext ?? '')
+    + PARAM_GOTCHAS
+    + SEARCH_FRUGALITY
+    + OUTPUT_FRUGALITY
     + String(g.b15 ?? '')
     + String(g.b17 ?? '')
     + String(context?.servicesSuffix ?? '')
@@ -48,7 +77,7 @@ const execBoundary = (context) => String(context?.guidance?.execBoundary ?? '');
 
 /** Full (historical default) descriptions, byte-identical to the pre-split text. */
 export const fullDescriptions = Object.freeze({
-  search: (context) => SEARCH_FULL + callNameGuidance(context) + suffix(context),
+  search: (context) => SEARCH_FULL + SEARCH_FRUGALITY + callNameGuidance(context) + suffix(context),
   execute_read: (context) => EXECUTE_READ_FULL + executeGuidance(context),
   execute: (context) => EXECUTE_FULL + executeGuidance(context),
 });

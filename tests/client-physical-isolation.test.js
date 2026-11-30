@@ -10,6 +10,12 @@
  * annotations), the wire encodings and the default execute budget are all
  * byte-for-byte identical to that snapshot.
  *
+ * v1 final polish (2026-11-30): the DESCRIPTION/schema slots were intentionally
+ * refreshed for an explicit product change — per-platform descriptions (Gemini
+ * sectioned, ChatGPT sub-query/compact guidance), the Linear/Notion parameter
+ * hints and the additive optional `search.queries[]`. Names, order, annotations,
+ * encodings, budgets and all non-toolFace fixture slots remain pinned.
+ *
  * They also pin the physical separation: each platform adapter serves its own
  * prompts.js, the router is the only dispatch point, and a platform's tuning
  * cannot leak into another platform's face.
@@ -167,7 +173,7 @@ test('M1-physical router: resolution record agrees with the capture platform lab
  * 2. Tool face: byte-identical to the pre-refactor snapshot
  * ================================================================== */
 
-test('M1-physical regression: stock tool face matches the pre-refactor baseline', () => {
+test('M1-physical regression: stock tool face matches the audited baseline (refreshed at v1 final polish)', () => {
   const baselineDefault = JSON.stringify(BASELINE.toolFaceDefault);
   assert.equal(JSON.stringify(toolFace(createCodeModeTools(fakeManager(), { env: EMPTY_ENV }))), baselineDefault);
   for (const [label, id] of Object.entries(PLATFORM_IDS)) {

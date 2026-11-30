@@ -353,8 +353,12 @@ test('execute/execute_read tool schemas are unchanged by the B10 integration', (
     callTool: async () => ({}),
   };
   const [search, executeRead, execute] = createCodeModeTools(manager);
-  assert.deepEqual(Object.keys(search.inputSchema.properties).sort(), ['limit', 'query']);
+  // BC-014: `queries` is an OPTIONAL additive property; `query` stays the sole
+  // required field, so single-query callers are 100% backward compatible.
+  assert.deepEqual(Object.keys(search.inputSchema.properties).sort(), ['limit', 'queries', 'query']);
   assert.deepEqual(search.inputSchema.required, ['query']);
+  assert.equal(search.inputSchema.properties.queries.type, 'array');
+  assert.equal(search.inputSchema.properties.queries.maxItems, 4);
   for (const tool of [executeRead, execute]) {
     assert.deepEqual(Object.keys(tool.inputSchema.properties), ['code']);
     assert.deepEqual(tool.inputSchema.required, ['code']);

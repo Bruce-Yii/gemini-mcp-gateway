@@ -300,25 +300,47 @@ async function executeResult(tools, code, name = 'execute') {
   return tool.handler({ code });
 }
 
-test('M1 codemode: stock profiles keep the tool face byte-identical', () => {
+test('M1 codemode: stock profiles keep the objective face; descriptions are platform-owned', () => {
   const manager = fakeManager();
   const baselineTools = createCodeModeTools(manager);
-  const baseline = toolFace(baselineTools);
+  const objectiveFace = (tools) => JSON.stringify(tools.map((tool) => ({
+    name: tool.name,
+    inputSchema: tool.inputSchema,
+    annotations: tool.annotations,
+  })));
   assert.deepEqual(baselineTools.map((tool) => tool.name), ['search', 'execute_read', 'execute']);
   assert.deepEqual(baselineTools.map((tool) => tool.annotations), [
     HISTORICAL_ANNOTATIONS.search,
     HISTORICAL_ANNOTATIONS.execute_read,
     HISTORICAL_ANNOTATIONS.execute,
   ]);
+  const baselineObjective = objectiveFace(baselineTools);
   for (const profile of Object.values(CLIENT_PROFILES)) {
-    assert.equal(toolFace(createCodeModeTools(manager, { profile })), baseline, profile.id);
+    const tools = createCodeModeTools(manager, { profile });
+    assert.equal(objectiveFace(tools), baselineObjective, `${profile.id}: names/schemas/annotations stay objective`);
+    for (const tool of tools) assert.equal(typeof tool.description, 'string', profile.id);
   }
+
+  // v1 final polish: the description FACE is now explicitly per-platform
+  // (Gemini sectioned, ChatGPT thrash/compact hints, Claude its own wording).
+  // The default (no profile) stays the gemini fallback face.
+  const descriptions = (env) => createCodeModeTools(manager, { env }).map((tool) => tool.description);
+  const geminiFace = descriptions({});
+  assert.deepEqual(descriptions({ GATEWAY_CLIENT_PROFILE: GEMINI }), geminiFace);
+  const chatgptFace = descriptions({ GATEWAY_CLIENT_CHATGPT: '1' });
+  assert.notDeepEqual(chatgptFace, geminiFace);
+  assert.match(geminiFace[1], /## Result shapes & defensive guards/);
+  assert.doesNotMatch(chatgptFace[1], /## Result shapes/);
 });
 
 test('M1 codemode: gemini tuning does not contaminate chatgpt/claude tool definitions', () => {
   const manager = fakeManager();
   const baseline = createCodeModeTools(manager, { profile: CLIENT_PROFILES[CHATGPT] });
   const baselineFace = toolFace(baseline);
+  // Capture the other clients' own faces BEFORE Gemini is tuned: v1 final
+  // polish gives each platform its own description wording, so the invariant is
+  // "tuning one platform leaves the others untouched", not "all faces equal".
+  const claudeFaceBefore = toolFace(createCodeModeTools(manager, { profile: CLIENT_PROFILES[CLAUDE] }));
   const tunedGemini = {
     ...CLIENT_PROFILES[GEMINI],
     descriptionMode: DESCRIPTION_MODE_COMPACT,
@@ -347,7 +369,7 @@ test('M1 codemode: gemini tuning does not contaminate chatgpt/claude tool defini
   assert.equal(toolFace(createCodeModeTools(manager, { profile: CLIENT_PROFILES[CHATGPT] })), baselineFace);
   assert.equal(
     toolFace(createCodeModeTools(manager, { profile: CLIENT_PROFILES[CLAUDE] })),
-    toolFace(createCodeModeTools(manager)),
+    claudeFaceBefore,
   );
 });
 
@@ -361,14 +383,15 @@ test('M1 codemode: descriptionMode defaults to full; compact only affects its ow
   for (let i = 0; i < fullTools.length; i += 1) {
     assert.notEqual(compactTools[i].description, fullTools[i].description);
   }
-  // Every stock profile keeps the full historical description text.
+  // Every stock profile uses FULL descriptions by default (compact is opt-in),
+  // and the no-profile default resolves to the gemini fallback face.
   for (const profile of Object.values(CLIENT_PROFILES)) {
-    assert.deepEqual(
-      createCodeModeTools(fakeManager(), { profile }).map((tool) => tool.description),
-      fullTools.map((tool) => tool.description),
-      profile.id,
-    );
+    assert.equal(profile.descriptionMode, DESCRIPTION_MODE_FULL, profile.id);
   }
+  assert.deepEqual(
+    createCodeModeTools(fakeManager()).map((tool) => tool.description),
+    fullTools.map((tool) => tool.description),
+  );
 });
 
 test('M1 codemode: outputBudgetChars truncates only the tuned profile, default is unchanged', async () => {

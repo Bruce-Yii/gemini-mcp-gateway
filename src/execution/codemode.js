@@ -36,7 +36,7 @@ import {
 // B10 integration: canonical adapters are exposed into the sandbox through the
 // existing host bridge (values serialize; guest functions cannot cross it).
 // The existing fileResult/prResult helpers stay byte-for-byte unchanged.
-import { normalizeResult as hostNormalizeResult, explainTruncation, UNTRUSTED_RAW_MARKER as RESULT_RAW_MARKER } from './result-normalize.js';
+import { normalizeResult as hostNormalizeResult, explainTruncation, extractList as hostExtractList, unwrapList as hostUnwrapList, UNTRUSTED_RAW_MARKER as RESULT_RAW_MARKER } from './result-normalize.js';
 // B10 follow-up (PR #41–#48): unified write semantics. These are pure host
 // modules; only data crosses the bridge, so the guest helpers below stay thin.
 import {
@@ -46,6 +46,10 @@ import {
   githubActionsListWorkflowJobs,
   githubActionsGetJobLogs,
   waitForPrChecks,
+  // BC-021: host-side Git Tree repo grep (one recursive tree call + bounded
+  // concurrent file reads). Read-only; exposed only through the sandbox bridge,
+  // never as a new MCP tool.
+  repoGrepRemote,
   // Batch 17 · PR #80–#101 feedback helpers (pure orchestration over injected
   // callables; the host registry below builds those callables from the ACTUAL
   // tools mounted in this session, so we never invent an upstream capability).
@@ -65,6 +69,7 @@ import {
   formatToolDetail,
   truncateResultValue,
   truncateResponseText,
+  attachSearchCodeFallbackNote,
 } from './tool-format.js';
 // B14 typed-plan host helper (sandbox-only; NOT a new MCP tool). The typed-plan
 // engine stays a pure host module; this import is the single runtime bridge
@@ -104,7 +109,7 @@ const EXEC_BOUNDARY_GUIDANCE = " Boundary: if the task exceeds the available too
 
 // Gemini feedback #3: upstreams do not share one result shape. One short line
 // nudges the model to defend before field access instead of crashing mid-script.
-const RETURN_SHAPE_GUIDANCE = ' Results differ by service: Notion/Linear mostly return objects, GitHub often JSON text or arrays, Vercel mostly objects — guard with Array.isArray(x) / typeof x === "string" before reading fields; safeAll(tasks) keeps a batch alive when one sub-task fails; grepSnippet(text, keyword, window) extracts context slices from long results (each clipped snippet is now marked truncated); codemode.unwrap(x) normalizes JSON text, {result}, {text,resources} and content arrays; fileResult(x)/prResult(x) flatten common file/PR shapes. Intl is unavailable in the sandbox: use codemode.formatDate(value, {date:true,time:true,ms:true}) or Date UTC getters. NO SILENT CHARACTER TRUNCATION: never write `l.slice(0, 150)`, `line.substring(0, N)` or any other manual per-line character cut — that silently destroys data and is the P0 bug this guidance fixes. To control context, read with codemode.readFileRange({path,startLine,endLine,maxCharsPerLine?}) (returns {lines,truncated,truncation?,nextStart,totalLines}; NO maxCharsPerLine means full lines, with it every cut line is flagged) or codemode.sliceLines(text,start,end) (line-based, reports truncated) and REPORT the truncated flag in your answer; follow nextStart to page through. grepSnippet also reports truncated on clipped windows. Never patch or write a read whose truncated flag is true — re-read the full file first. Edit with codemode.replaceLines/applyPatch; call diffSummary before writing. codemode.normalizeFile/normalizePr/normalizeIssue/normalizeResult give canonical field sets (raw kept; truncated is true on any upstream/marker/nested flag); codemode.applyFilePatch previews/writes via GitHub tools (dryRun by default; refuses truncated reads); codemode.ensureBranch/upsertPr/fetchAllPages/repoGrep wrap injected GitHub tools. Batch 11 atomic writes: when github__push_files is available, codemode.writeFiles commits all staged files in ONE push (atomic:true); if a push fails nothing is written. Without it, per-file writes are non-atomic — a mid-batch failure returns partial:true plus written[] and a compensation hint, and explicitly requesting atomic:true without push_files fails with zero writes. Unified writes: codemode.applyFilePatch/writeFiles accept {patches:[{path,patch,sha?}]} (or single path+patch), auto-fill sha from the read, precheck JSON/JS-TS before writing, and return top-level {sha,commitSha,number?,url?}; codemode.canonicalize/normalizeMerge give {number,url,sha}; codemode.createBranchIfMissing creates from base when absent; codemode.precheckText is a lightweight write-before check (JSON strict, JS/TS brackets only — not a compiler).';
+const RETURN_SHAPE_GUIDANCE = ' Results differ by service: Notion/Linear mostly return objects, GitHub often JSON text or arrays, Vercel mostly objects — guard with Array.isArray(x) / typeof x === "string" before reading fields; safeAll(tasks) keeps a batch alive when one sub-task fails; grepSnippet(text, keyword, window) extracts context slices from long results (each clipped snippet is now marked truncated); codemode.unwrap(x) normalizes JSON text, {result}, {text,resources} and content arrays; codemode.extractList(x) (array view: codemode.unwrapList(x)) safely flattens the list shapes upstreams disagree on — vercel deployments.deployments, GitHub Actions data.workflow_runs, or a top-level array — returning {items,found,keyPath,source}; codemode.search([q1,q2,...]) accepts up to 4 phrasings in ONE call and merges the hits (no repeated discovery rounds); fileResult(x)/prResult(x) flatten common file/PR shapes. Intl is unavailable in the sandbox: use codemode.formatDate(value, {date:true,time:true,ms:true}) or Date UTC getters. NO SILENT CHARACTER TRUNCATION: never write `l.slice(0, 150)`, `line.substring(0, N)` or any other manual per-line character cut — that silently destroys data and is the P0 bug this guidance fixes. To control context, read with codemode.readFileRange({path,startLine,endLine,maxCharsPerLine?}) (returns {lines,truncated,truncation?,nextStart,totalLines}; NO maxCharsPerLine means full lines, with it every cut line is flagged) or codemode.sliceLines(text,start,end) (line-based, reports truncated) and REPORT the truncated flag in your answer; follow nextStart to page through. grepSnippet also reports truncated on clipped windows. Never patch or write a read whose truncated flag is true — re-read the full file first. Edit with codemode.replaceLines/applyPatch; call diffSummary before writing. codemode.normalizeFile/normalizePr/normalizeIssue/normalizeResult give canonical field sets (raw kept; truncated is true on any upstream/marker/nested flag); codemode.applyFilePatch previews/writes via GitHub tools (dryRun by default; refuses truncated reads); codemode.ensureBranch/upsertPr/fetchAllPages wrap injected GitHub tools; codemode.repoGrep({owner,repo,pattern,ref?,include?,exclude?,maxFiles?,limit?}) greps a whole repo in ONE Git Tree call (lockfiles/build dirs excluded; result carries filesScanned/filesSkipped/truncated/truncatedBy/budget — raise maxFiles or narrow include when truncated). Batch 11 atomic writes: when github__push_files is available, codemode.writeFiles commits all staged files in ONE push (atomic:true); if a push fails nothing is written. Without it, per-file writes are non-atomic — a mid-batch failure returns partial:true plus written[] and a compensation hint, and explicitly requesting atomic:true without push_files fails with zero writes. Unified writes: codemode.applyFilePatch/writeFiles accept {patches:[{path,patch,sha?}]} (or single path+patch), auto-fill sha from the read, precheck JSON/JS-TS before writing, and return top-level {sha,commitSha,number?,url?}; codemode.canonicalize/normalizeMerge give {number,url,sha}; codemode.createBranchIfMissing creates from base when absent; codemode.precheckText is a lightweight write-before check (JSON strict, JS/TS brackets only — not a compiler).';
 
 // Gemini feedback #2: tell the model which identifier is actually callable.
 const CALLNAME_GUIDANCE = ' Each result carries "callName": pass that exact identifier to codemode (the "name" field may contain hyphens — do not copy it literally into codemode["..."]).';
@@ -118,7 +123,7 @@ const ASYNC_GUIDANCE = ' Tool calls return Promises (await / .then / .catch work
 // Batch 11 · GitHub Actions failure logs. These are gateway-side GitHub REST
 // helpers (host fetch + GITHUB_TOKEN), NOT new upstream MCP tools; the public
 // tool set stays at three. Available in both execute_read and execute.
-const ACTIONS_GUIDANCE = ' GitHub Actions read-only helpers (gateway-side REST, not upstream tools): codemode.github_actions_list_workflow_runs({owner,repo,workflow_id?,status?,branch?,per_page?}), codemode.github_actions_list_workflow_jobs({owner,repo,run_id}), codemode.github_actions_get_job_logs({owner,repo,job_id}). Each returns {ok,status,data|text,truncated} or {ok:false,status,error}; log text may be truncated — check the flag. Requires GITHUB_TOKEN.';
+const ACTIONS_GUIDANCE = ' GitHub Actions read-only helpers (gateway-side REST, not upstream tools): codemode.github_actions_list_workflow_runs({owner,repo,workflow_id?,status?,branch?,per_page?}), codemode.github_actions_list_workflow_jobs({owner,repo,run_id}), codemode.github_actions_get_job_logs({owner,repo,job_id}). Each returns {ok,status,data|text,truncated} or {ok:false,status,error}; log text may be truncated — check the flag. Trailing container-cleanup noise (Post job cleanup / Cleaning up orphan processes / docker-entrypoint) is filtered out of job logs; real failure context is kept, and filteredLines reports how many tail lines were dropped. Requires GITHUB_TOKEN.';
 
 // Batch 15 P0 guidance. The model used to waste a round probing
 // pull_request_read's aggregated `method`, and passed `branch` to
@@ -137,7 +142,20 @@ const GH_TOOL_USAGE = {
 // descriptions ≈ 26.8KB, past the truncation cap. The upstream schema is NOT
 // changed; this hint only tells the caller to narrow the default request.
 const LINEAR_TOOL_USAGE = {
-  list_issues: 'Linear list_issues is verbose by default: pass a small `limit` (e.g. 10–20; max 250) and a minimal `fields` array such as ["id","title","status","url"], adding "description" only for the issues you actually need. A default 10-issue page can exceed the ~26.8KB execute output cap and be truncated. Page with `cursor` while hasNextPage is true.',
+  list_issues: 'Linear list_issues is verbose by default: pass a small `limit` (e.g. 10–20; max 250) and a minimal `fields` array such as ["id","title","status","url"], adding "description" only for the issues you actually need. Legal `fields` values are ONLY: id, identifier, title, status, team, url, updatedAt — any other value is a parameter error. A default 10-issue page can exceed the ~26.8KB execute output cap and be truncated. Page with `cursor` while hasNextPage is true.',
+};
+
+// A/B final polish (2026-11-25 B-group): Notion's list tools return only
+// {title,url} — there is NO standalone `id` field. Six parameter errors in the
+// controlled A/B came from models passing the url (or guessing an id) into
+// fetch/backlink/comment tools; the page id is the trailing 32-hex value of the
+// url. Server-scoped so GitHub/Vercel hits never see this note.
+const NOTION_LIST_ID_HINT = 'Notion list-recent-pages / list-private-pages return only {title,url} and NO standalone id: the page id is the trailing 32-hex segment of the url — extract it (e.g. url.split("/").pop()) before calling fetch/backlink/comment tools.';
+const NOTION_TOOL_USAGE = {
+  'list-recent-pages': NOTION_LIST_ID_HINT,
+  'list-private-pages': NOTION_LIST_ID_HINT,
+  'notion-list-recent-pages': NOTION_LIST_ID_HINT,
+  'notion-list-private-pages': NOTION_LIST_ID_HINT,
 };
 
 /**
@@ -150,7 +168,9 @@ function toolUsageNote(entry) {
   const parts = full.split(/__/);
   const tool = parts.length > 1 ? parts[parts.length - 1] : full;
   const server = String(entry?.server ?? (parts.length > 1 ? parts[0] : '')).toLowerCase();
-  const specific = server === 'linear' ? LINEAR_TOOL_USAGE[tool] : null;
+  const specific = server === 'linear'
+    ? LINEAR_TOOL_USAGE[tool]
+    : (server === 'notion' ? NOTION_TOOL_USAGE[tool] : null);
   return specific ?? GH_TOOL_USAGE[tool] ?? null;
 }
 
@@ -171,7 +191,7 @@ const B15_ERGONOMICS_GUIDANCE = [
   'Batch contract: codemode.safeAll(tasks) and codemode.unwrapBatch(x) both return a FLAT array of {ok,value} slots (success: ok:true,value; failure: ok:false,value=error text). unwrapBatch accepts a single result, an envelope, or an array and always returns the same flat shape; never hand-unwrap one more layer.',
   'Truncation: if a result carries truncated:true or a truncation object, report it and re-read with readFileRange / grepSnippet; model-facing execute results may carry a `truncation` object naming the field, totalChars/totalLines, tailTruncated and continuation hints — the tail field names are preserved.',
   'Multi-file writes: prefer codemode.writeFiles (github__push_files) for N files — it commits all files in ONE atomic push; do not loop create_or_update_file. If atomic is unavailable and you still write per-file, the result carries partial:true, written[], remaining[] and a compensation string: surface it to the user and restore the written files before retrying.',
-  'CI polling: codemode.waitForPrChecks({owner,repo,pullNumber,timeoutMs?,maxPolls?}) waits up to 30s in ONE call and returns the latest {status,conclusion,checkRuns[],polls,truncated} snapshot instead of 3–4 manual polls.',
+  'CI polling: codemode.waitForPrChecks({owner,repo,pullNumber,timeoutMs?,maxPolls?}) waits up to 30s in ONE call and returns the latest {status,conclusion,checkRuns[],polls,timedOut} snapshot instead of 3–4 manual polls; when a check failed it also carries top-level runId, failedChecks[{job,step,conclusion,runId?}] and failedStepSummary — pipe runId straight into github_actions_list_workflow_jobs/get_job_logs.',
 ].join(' ');
 
 // Batch 17 · PR #80–#101 feedback. One line each so the new helpers are
@@ -223,7 +243,7 @@ const GUEST_PRELUDE = [
   'class URLSearchParams { constructor(init) { this._p = {}; if (typeof init === "string") { const q = init.charAt(0) === "?" ? init.slice(1) : init; for (const pair of q.split("&")) { if (!pair) continue; const i = pair.indexOf("="); const k = i < 0 ? pair : pair.slice(0, i); const v = i < 0 ? "" : pair.slice(i + 1); try { this._p[decodeURIComponent(k.replace(/\\+/g, " "))] = decodeURIComponent(v.replace(/\\+/g, " ")); } catch (_) { this._p[k] = v; } } } else if (init && typeof init === "object") { for (const k of Object.keys(init)) this._p[k] = String(init[k]); } } get(k) { return Object.prototype.hasOwnProperty.call(this._p, k) ? this._p[k] : null; } has(k) { return Object.prototype.hasOwnProperty.call(this._p, k); } set(k, v) { this._p[k] = String(v); } toString() { return Object.keys(this._p).map((k) => encodeURIComponent(k) + "=" + encodeURIComponent(this._p[k])).join("&"); } }',
   'class URL { constructor(input) { const s = String(input); const m = /^([A-Za-z][A-Za-z0-9+.-]*):\\/\\/([^/?#]*)([^?#]*)(\\?[^#]*)?(#.*)?$/.exec(s); if (m) { this.protocol = m[1] + ":"; this.host = m[2]; this.pathname = m[3] || "/"; this.search = m[4] || ""; this.hash = m[5] || ""; } else { this.protocol = ""; this.host = ""; this.pathname = s; this.search = ""; this.hash = ""; } this.href = s; this.searchParams = new URLSearchParams(this.search); } toString() { return this.href; } }',
   '__dshHide(URLSearchParams); __dshHide(URL); __dshHide(URLSearchParams.prototype); __dshHide(URL.prototype);',
-  'const __dshSearch = __dshHide((q) => { const raw = __dshInvoke("search", [q == null ? "" : String(q)]); const matches = raw.matches.slice(); matches.matches = matches.slice(); matches.total = raw.total; matches.hint = raw.hint; return __dshHide(matches); });',
+  'const __dshSearch = __dshHide((q) => { const raw = __dshInvoke("search", [Array.isArray(q) ? q : (q == null ? "" : String(q))]); const matches = raw.matches.slice(); matches.matches = matches.slice(); matches.total = raw.total; matches.hint = raw.hint; return __dshHide(matches); });',
   'const search = __dshSearch;',
   'const codemode = __dshHide({});',
   'codemode.listTools = __dshHide((options) => __dshInvoke("listTools", [options]));',
@@ -281,6 +301,17 @@ const GUEST_PRELUDE = [
   'const __dshUnwrapRaw = (value) => { try { if (typeof value === "string") { try { return JSON.parse(value); } catch (_) { return value; } } if (value === null || typeof value !== "object" || Array.isArray(value)) return value; const own = (k) => Object.prototype.hasOwnProperty.call(value, k); const hasText = own("text") && typeof value.text === "string"; const hasContent = own("content") && Array.isArray(value.content); const hasResult = own("result"); const hasSC = own("structuredContent") && value.structuredContent !== undefined; if (hasSC && !hasText && !hasContent && !hasResult) return value.structuredContent; if (hasResult && !hasSC && !hasText && !hasContent) return value.result; if (hasText && own("resources") && Array.isArray(value.resources)) return value.text; if (hasContent) { const candidates = []; for (const c of value.content) { if (!c || typeof c !== "object") return value; let body; if (c.type === "text" || c.type === undefined) { if (typeof c.text !== "string") return value; body = c.text; } else if (c.type === "resource") { const res = c.resource; if (!res || typeof res !== "object" || typeof res.text !== "string") return value; body = res.text; } else { return value; } if (candidates.indexOf(body) < 0) candidates.push(body); } if (candidates.length !== 1) return value; const s = candidates[0]; try { return JSON.parse(s); } catch (_) { return s; } } return value; } catch (_) { return value; } };',
   'const __dshUnwrap = (value) => __dshFillGithubNumber(__dshUnwrapRaw(value));',
   'const unwrap = __dshHide(__dshUnwrap); codemode.unwrap = unwrap;',
+  // BC-013 · safe list extraction. Upstreams disagree on where lists live:
+  // vercel__list_deployments -> deployments.deployments; github_actions_* ->
+  // data.workflow_runs; github__list_commits -> a plain top-level array.
+  // extractList() flattens those three deterministic shapes and returns
+  // {items, found, keyPath, source, reason, count}; never throws, and `items`
+  // is ALWAYS an array (so `for (const x of codemode.extractList(r).items)`
+  // cannot crash on an unfamiliar envelope). unwrapList() is the array-only
+  // convenience view. Implemented host-side (result-normalize.js) so the same
+  // code is unit-tested without the sandbox.
+  'codemode.extractList = __dshHide((payload, options) => __dshInvoke("extractList", [payload, options]));',
+  'codemode.unwrapList = __dshHide((payload, options) => __dshInvoke("unwrapList", [payload, options]));',
   // QuickJS has no Intl. Give a small, explicit UTC formatter instead of
   // pretending a partial Intl polyfill is complete. Models that reach for
   // Intl get a guidance line in the execute description; this helper covers
@@ -552,7 +583,22 @@ const GUEST_PRELUDE = [
   // ---- repoGrep: list files then read each, regex search with line/column ----
   // Security audit: a truncated read means grep only saw a prefix of that
   // file — matches may be missing, so report both limit and upstream truncation.
-  'const __dshB10RepoGrep = async (opts) => { const o = opts && typeof opts === "object" ? opts : {}; const names = __dshB10Cfg(o.tools, { listTool: o.listTool || "", readTool: o.readTool || "github__get_file_contents" }); if (!names.listTool) throw new Error("repoGrep: tools.listTool (or opts.listTool) is required"); if (!o.pattern) throw new Error("repoGrep: pattern is required"); const flags = o.flags === undefined ? "i" : o.flags; let re; try { re = o.pattern instanceof RegExp ? o.pattern : new RegExp(o.pattern, flags); } catch (e) { throw new Error("repoGrep: invalid pattern: " + __dshB10Str(e && e.message ? e.message : e)); } const global = re.global ? re : new RegExp(re.source, re.flags.indexOf("g") >= 0 ? re.flags : re.flags + "g"); const files = __dshB10ToArray(await __dshCallTool(names.listTool, Object.assign({}, o.listArgs || {}, { owner: o.owner, repo: o.repo }))).map((f) => (typeof f === "string" ? f : (f && typeof f === "object" ? (f.path || f.name) : null))).filter((f) => typeof f === "string" && f.length > 0); const limit = Number.isFinite(o.limit) && o.limit > 0 ? o.limit : 50; const matches = []; const errors = []; let truncated = false; let upstreamTruncated = false; for (const file of files) { if (matches.length >= limit) { truncated = true; break; } let raw; try { raw = await __dshCallTool(names.readTool, Object.assign({}, o.readArgs || {}, { owner: o.owner, repo: o.repo, path: file })); } catch (e) { errors.push({ file, error: __dshB10Str(e && e.message ? e.message : e) }); continue; } if (raw && typeof raw === "object") { const f = raw.truncated !== undefined ? raw.truncated : (raw.result && typeof raw.result === "object" ? raw.result.truncated : undefined); if (f === true || f === 1 || f === "1" || f === "true") upstreamTruncated = true; } let text = raw; if (raw && typeof raw === "object") text = raw.text !== undefined ? raw.text : (raw.content !== undefined ? raw.content : (raw.result && raw.result.text !== undefined ? raw.result.text : "")); if (typeof text !== "string") { const nf = codemode.normalizeFile(raw, names.readTool); text = nf.content || ""; if (nf.truncated) upstreamTruncated = true; } const lines = text.split(/\\r?\\n/); for (let i = 0; i < lines.length; i += 1) { global.lastIndex = 0; let m; while ((m = global.exec(lines[i])) !== null) { matches.push({ file, line: i + 1, column: m.index + 1, text: lines[i] }); if (m[0] === "") global.lastIndex += 1; if (matches.length >= limit) { truncated = true; break; } } if (matches.length >= limit) break; } } return { matches, errors, scanned: files.length - errors.length, truncated: truncated || upstreamTruncated, upstreamTruncated }; };',
+  'const __dshB10RepoGrepLegacy = async (opts) => { const o = opts && typeof opts === "object" ? opts : {}; const names = __dshB10Cfg(o.tools, { listTool: o.listTool || "", readTool: o.readTool || "github__get_file_contents" }); if (!names.listTool) throw new Error("repoGrep: tools.listTool (or opts.listTool) is required"); if (!o.pattern) throw new Error("repoGrep: pattern is required"); const flags = o.flags === undefined ? "i" : o.flags; let re; try { re = o.pattern instanceof RegExp ? o.pattern : new RegExp(o.pattern, flags); } catch (e) { throw new Error("repoGrep: invalid pattern: " + __dshB10Str(e && e.message ? e.message : e)); } const global = re.global ? re : new RegExp(re.source, re.flags.indexOf("g") >= 0 ? re.flags : re.flags + "g"); const files = __dshB10ToArray(await __dshCallTool(names.listTool, Object.assign({}, o.listArgs || {}, { owner: o.owner, repo: o.repo }))).map((f) => (typeof f === "string" ? f : (f && typeof f === "object" ? (f.path || f.name) : null))).filter((f) => typeof f === "string" && f.length > 0); const limit = Number.isFinite(o.limit) && o.limit > 0 ? o.limit : 50; const matches = []; const errors = []; let truncated = false; let upstreamTruncated = false; for (const file of files) { if (matches.length >= limit) { truncated = true; break; } let raw; try { raw = await __dshCallTool(names.readTool, Object.assign({}, o.readArgs || {}, { owner: o.owner, repo: o.repo, path: file })); } catch (e) { errors.push({ file, error: __dshB10Str(e && e.message ? e.message : e) }); continue; } if (raw && typeof raw === "object") { const f = raw.truncated !== undefined ? raw.truncated : (raw.result && typeof raw.result === "object" ? raw.result.truncated : undefined); if (f === true || f === 1 || f === "1" || f === "true") upstreamTruncated = true; } let text = raw; if (raw && typeof raw === "object") text = raw.text !== undefined ? raw.text : (raw.content !== undefined ? raw.content : (raw.result && raw.result.text !== undefined ? raw.result.text : "")); if (typeof text !== "string") { const nf = codemode.normalizeFile(raw, names.readTool); text = nf.content || ""; if (nf.truncated) upstreamTruncated = true; } const lines = text.split(/\\r?\\n/); for (let i = 0; i < lines.length; i += 1) { global.lastIndex = 0; let m; while ((m = global.exec(lines[i])) !== null) { matches.push({ file, line: i + 1, column: m.index + 1, text: lines[i] }); if (m[0] === "") global.lastIndex += 1; if (matches.length >= limit) { truncated = true; break; } } if (matches.length >= limit) break; } } return { matches, errors, scanned: files.length - errors.length, truncated: truncated || upstreamTruncated, upstreamTruncated }; };',
+  // BC-021: root-cause fix for the "GitHub search_code incomplete -> recursive
+  // walk -> 50-call limit" failure. Default path is ONE recursive Git Tree call
+  // plus bounded concurrent file reads (host bridge `repo_grep`, same
+  // GITHUB_TOKEN REST path as the Actions helpers). The historical injected
+  // list+read path stays available VERBATIM when the caller explicitly passes
+  // tools.listTool / opts.listTool.
+  'const __dshB10RepoGrep = async (opts) => {',
+  '  const o = opts && typeof opts === "object" ? opts : {};',
+  '  const explicitList = (o.tools && o.tools.listTool) || o.listTool;',
+  '  if (explicitList) return __dshB10RepoGrepLegacy(o);',
+  '  if (!o.owner || !o.repo) throw new Error("repoGrep: owner and repo are required (or pass tools.listTool for the legacy injected path)");',
+  '  const out = await __dshInvoke("repo_grep", [o]);',
+  '  if (!out || out.ok !== true) { const err = new Error(out && out.error ? out.error : "repoGrep: repo_grep failed"); if (out && out.code) err.code = out.code; throw err; }',
+  '  return out;',
+  '};',
   'codemode.repoGrep = __dshHide(__dshB10RepoGrep);',
   // Batch 11 · GitHub Actions read-only REST helpers. Gateway-side only: the
   // host performs the fetch with GITHUB_TOKEN; no new MCP tool is registered.
@@ -1101,6 +1147,91 @@ export function searchWithFallback(tools, query, limit = 8) {
   return { res, hint, isSelect };
 }
 
+/**
+ * BC-014 / ChatGPT A/B (2026-11-25): the `search` tool accepts an optional
+ * `queries[]` (max 4) so one discovery round can cover several phrasings
+ * instead of 4 consecutive single-query calls (`search_thrash`). `query` stays
+ * REQUIRED and byte-compatible: when `queries` is absent/blank/duplicate the
+ * handler behaves exactly like the historical single-query path.
+ *
+ * Merge semantics (documented in the input schema and covered by tests):
+ *   - effective list = [query, ...queries], trimmed, non-empty, case-insensitive
+ *     de-duplicated, capped at MAX_SEARCH_QUERIES (4);
+ *   - entries beyond the cap are dropped and reported as `truncated`;
+ *   - a `select:<name>` query is exact-name mode: it cannot be merged, so any
+ *     extra entries are ignored (never silently turned into a mixed result).
+ */
+export const MAX_SEARCH_QUERIES = 4;
+
+export function normalizeSearchQueries(query, queries) {
+  const input = Array.isArray(queries)
+    ? queries
+    : (queries === undefined || queries === null ? [] : [queries]);
+  const list = [];
+  const push = (value) => {
+    if (typeof value !== 'string') return false;
+    const text = value.trim();
+    if (!text) return false;
+    const key = text.toLowerCase();
+    if (list.some((entry) => entry.toLowerCase() === key)) return false;
+    list.push(text);
+    return true;
+  };
+  if (typeof query === 'string') push(query);
+  let truncated = false;
+  let rejected = 0;
+  for (const value of input) {
+    if (typeof value !== 'string' || value.trim() === '') { rejected += 1; continue; }
+    const key = value.trim().toLowerCase();
+    if (list.some((entry) => entry.toLowerCase() === key)) continue;
+    if (list.length >= MAX_SEARCH_QUERIES) { truncated = true; continue; }
+    push(value);
+  }
+  const isSelect = list.length > 0 && /^select\s*:/i.test(list[0]);
+  if (isSelect && list.length > 1) {
+    // select:<name> is an exact lookup; merging keywords would corrupt it.
+    truncated = true;
+  }
+  return {
+    queries: isSelect ? list.slice(0, 1) : list,
+    isSelect,
+    truncated,
+    rejected,
+    merged: !isSelect && list.length > 1,
+  };
+}
+
+/**
+ * Run several keyword queries through the SAME fallback routine and merge the
+ * hits by tool name (first query wins the rank). Used by both the outer
+ * `search` handler and the in-sandbox `codemode.search([...])`; the single
+ * query path never goes through here so its output stays byte-identical.
+ */
+export function searchManyWithFallback(tools, queryList, limit = 8) {
+  const seen = new Set();
+  const unique = [];
+  const hints = [];
+  let isSelect = false;
+  for (const query of queryList) {
+    const { res, hint, isSelect: select } = searchWithFallback(tools, query, limit);
+    if (select) isSelect = true;
+    if (hint) hints.push(hint);
+    for (const entry of res.matches) {
+      const key = String(entry?.name ?? entry?.tool ?? '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(entry);
+    }
+  }
+  return {
+    // `total` is the number of UNIQUE tools across all queries; matches are the
+    // top `limit` of them in first-query-first order.
+    res: { matches: unique.slice(0, limit), total: unique.length },
+    hint: hints.length ? hints.join(' ') : undefined,
+    isSelect,
+  };
+}
+
 /* ------------------------------------------------------------------ *
  * B14 · typed-plan host helper (sandbox-only, no MCP tool/schema change)
  *
@@ -1436,8 +1567,19 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
     // (#42) Return a plain object: run-js-v1 drops named props on arrays, so
     // the guest prelude rebuilds the array-with-named-props shape.
     // RC-D4: share the exact fallback logic with the outer search handler.
+    // BC-014: the sandbox helper also accepts an ARRAY of up to 4 phrasings, so
+    // one in-sandbox discovery round replaces several single searches.
     search: (query) => {
-      const { res, hint } = searchWithFallback(tools, query, 5);
+      let outcome;
+      if (Array.isArray(query)) {
+        const normalized = normalizeSearchQueries('', query);
+        outcome = normalized.queries.length > 1
+          ? searchManyWithFallback(tools, normalized.queries, 5)
+          : searchWithFallback(tools, normalized.queries[0] ?? '', 5);
+      } else {
+        outcome = searchWithFallback(tools, query, 5);
+      }
+      const { res, hint } = outcome;
       return {
         matches: res.matches.map((e) => withCallName(e, formatToolSummary, { compact: true })),
         total: res.total,
@@ -1559,6 +1701,10 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
     canonicalize: (value, context) => canonicalResult(value, context),
     precheckText: (text, path) => precheckText(text, path),
     normalizeWriteResult: (value, sha) => normalizeWriteResult(value, { sha }),
+    // BC-013 · list-shape normalization. Data-only bridge; both helpers are
+    // pure host functions (result-normalize.js) with their own unit tests.
+    extractList: (payload, options) => hostExtractList(payload, options),
+    unwrapList: (payload, options) => hostUnwrapList(payload, options),
     // Batch 11: exact tool availability check (no tool-call budget consumed).
     hasTool: (name) => byIdent.has(String(name)),
     // Batch 11 · GitHub Actions read-only REST helpers. Gateway-side fetch is
@@ -1581,6 +1727,20 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
         github_actions_get_job_logs: action(githubActionsGetJobLogs),
       };
     })(),
+    // BC-021 · whole-repo grep. ONE bridge call (charged once); the host helper
+    // performs the single Git Tree request plus bounded concurrent file reads,
+    // capped by the remaining per-execute call budget so a repo-wide symbol
+    // search can never burn the 50-call limit again. Read-only; no new MCP tool.
+    repo_grep: (opts) => {
+      chargeBudget('repoGrep');
+      const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+      return repoGrepRemote({
+        ...o,
+        fetch: hostFetch ?? (typeof fetch === 'function' ? fetch : undefined),
+        env,
+        fileBudget: Math.max(0, maxCalls - calls),
+      });
+    },
     // Batch 15 P2 · read-only CI wait. The check callback uses the SAME
     // upstream tool bridge as every codemode.<tool>() call (no new MCP tool,
     // no direct REST/token handling). `pull_request_read` is aggregated, so
@@ -1690,7 +1850,10 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
       const raw = await callTool(tool.server, tool.tool, finalArgs ?? {});
       // Throw on upstream errors and auto-parse JSON results so model scripts
       // can use the return value directly without JSON.parse(content[0].text).
-      const value = unwrapResult(raw);
+      // BC-021: an incomplete+empty github__search_code result gets ONE short
+      // `notes` entry (metadata only) pointing at codemode.repoGrep. The body
+      // fields are copied verbatim and the original value is never mutated.
+      const value = attachSearchCodeFallbackNote(String(tool.name ?? `${tool.server ?? ''}__${tool.tool ?? ''}`), unwrapResult(raw));
       if (dedupeKey !== null) cache.set(dedupeKey, value);
       return value;
     },
@@ -2127,7 +2290,20 @@ export function createCodeModeTools(upstreamManager, options = {}) {
     name: 'search',
     inputSchema: {
       type: 'object',
-      properties: { query: { type: 'string', description: 'Keywords describing the capability you need' }, limit: { type: 'integer', minimum: 1, maximum: 10 } },
+      properties: {
+        query: { type: 'string', description: 'Keywords describing the capability you need' },
+        // BC-014: optional multi-phrasing discovery. `query` stays required, so
+        // single-query callers are 100% backward compatible; when both are given
+        // the effective set is [query, ...queries], de-duplicated and capped at 4.
+        queries: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: MAX_SEARCH_QUERIES,
+          description: `Optional 1–${MAX_SEARCH_QUERIES} alternative phrasings, merged with \`query\` (de-duplicated by tool, first-query-first order). Ignored when query is select:<name>.`,
+        },
+        limit: { type: 'integer', minimum: 1, maximum: 10 },
+      },
       required: ['query'],
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -2136,8 +2312,19 @@ export function createCodeModeTools(upstreamManager, options = {}) {
       // RC-D4: delegate to the shared routine so this and the in-sandbox
       // codemode.search cannot drift apart again. select: still bypasses the
       // fallback and is rendered as a full detail (formatToolDetail).
-      const { res, hint, isSelect } = searchWithFallback(tools, args?.query ?? '', limit);
+      const normalized = normalizeSearchQueries(args?.query, args?.queries);
+      const { res, hint, isSelect } = normalized.merged
+        ? searchManyWithFallback(tools, normalized.queries, limit)
+        : searchWithFallback(tools, args?.query ?? '', limit);
       const formatter = isSelect ? formatToolDetail : formatToolSummary;
+      const hints = [];
+      if (hint) hints.push(hint);
+      if (normalized.truncated) {
+        hints.push(`Only the first ${normalized.queries.length} of ${MAX_SEARCH_QUERIES} allowed queries were used.`);
+      }
+      if (normalized.rejected > 0) {
+        hints.push(`${normalized.rejected} invalid queries entr${normalized.rejected === 1 ? 'y was' : 'ies were'} ignored (non-empty strings only).`);
+      }
       return {
         // List mode -> the client's search policy decides description depth;
         // select: always keeps the full description.
@@ -2145,7 +2332,11 @@ export function createCodeModeTools(upstreamManager, options = {}) {
           compact: !isSelect && searchPolicy.compactListDescriptions,
         })),
         total: res.total,
-        hint,
+        hint: hints.length ? hints.join(' ') : undefined,
+        // Extra metadata is emitted ONLY when multi-query mode actually ran, so
+        // the historical single-query response shape stays byte-identical.
+        ...(normalized.merged ? { queries: normalized.queries.slice() } : {}),
+        ...(normalized.merged && normalized.truncated ? { queriesTruncated: true } : {}),
       };
     },
   };

@@ -310,11 +310,18 @@ test('createCodeModeTools still returns exactly the same three tools', () => {
   assert.equal(tools.length, 3);
   assert.deepEqual(tools.map((t) => t.name), ['search', 'execute_read', 'execute']);
 
-  // schemas untouched
+  // schemas untouched apart from the additive optional `queries` (BC-014)
   assert.deepEqual(tools[0].inputSchema, {
     type: 'object',
     properties: {
       query: { type: 'string', description: 'Keywords describing the capability you need' },
+      queries: {
+        type: 'array',
+        items: { type: 'string' },
+        minItems: 1,
+        maxItems: 4,
+        description: 'Optional 1–4 alternative phrasings, merged with `query` (de-duplicated by tool, first-query-first order). Ignored when query is select:<name>.',
+      },
       limit: { type: 'integer', minimum: 1, maximum: 10 },
     },
     required: ['query'],
