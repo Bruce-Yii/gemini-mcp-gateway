@@ -14,7 +14,7 @@ DSH 导出的 rotating grant 必须显式标 `dsh`，只读、永不 refresh。
 | 上游 | 凭证类型 | owner | 是否 refresh |
 |---|---|---|---|
 | GitHub | 长期 token（Copilot MCP） | dsh（env seed，静态使用） | 否 |
-| Linear | PAT（`authMode: static_bearer`，`/mcp/readonly`） | manual | 否（过期即轮换 token） |
+| Linear | PAT（`authMode: static_bearer`，`/mcp`，全权限） | manual | 否（过期即轮换 token） |
 | Notion | 网关自己 OAuth/DCR（`source=gateway-dcr`） | gateway | 是（access ~8h，refresh 轮换；旧 DSH grant 必须被替换） |
 | Vercel | 网关自己 OAuth + `offline_access` | gateway | 是（BLOCKED） |
 | Figma | 网关自己 OAuth；做不到暂不启用 | gateway（启用时） | 是 |
@@ -29,7 +29,7 @@ DSH 导出的 rotating grant 必须显式标 `dsh`，只读、永不 refresh。
   - 未标记 → `_grantOwner()` 返回 `shared`，`_mayRefresh()` 为 false；
   - **删除了 legacy v1 的 `gateway` 例外**：v1 未标记记录同样是 `shared`，只读；
   - 只有显式 `owner=gateway` / `source=gateway-*` 才进入 refresh 路径。
-- `config.example.json`：`linear` 为 `static_bearer`（`LINEAR_API_KEY`、`/mcp/readonly`）；`notion` 为网关自有 OAuth/DCR（`grantOwner:"gateway"`，无 env seed）；`figma` 等历史 env-seeded grant 仍显式标 `"grantOwner": "dsh"`。
+- `config.example.json`：`linear` 为 `static_bearer`（`LINEAR_API_KEY`、`/mcp` 全权限）；`notion` 为网关自有 OAuth/DCR（`grantOwner:"gateway"`，无 env seed）；`figma` 等历史 env-seeded grant 仍显式标 `"grantOwner": "dsh"`。
 - `scripts/auth-migrate-owners.mjs`：把 **v1 legacy 未标记记录**复制到 v2 的
   `dsh` 命名空间（默认 plan 只读，`--apply` 才写）；永不改 refresh token、
   永不写/删 legacy key、永不联网调用 provider。默认拒绝迁移到 `gateway`
@@ -72,7 +72,7 @@ node scripts/auth-migrate-owners.mjs --environment production --owner dsh --appl
 
 ## 4.1 当前生产实况（2026-11-25）
 
-- **Linear**：`static_bearer` + PAT（`/mcp/readonly`）；生产 `f2002d9` 实测 27 tools、`linear__list_teams` 成功；不 refresh。
+- **Linear**：`static_bearer` + PAT（`/mcp`）；生产实测上游 60 tools（含 24 个写工具）、`linear__list_teams` 成功；不 refresh。
 - **Notion**：网关自有 OAuth/DCR；KV `owner=gateway`、`source=gateway-dcr`、`refresh=yes`，直连 `tools/list` 200；但生产 runtime 仍 `offline`（0 tools），根因 `_resolveToken` 无 `tokenEnv` 提前 return，PR #31 OPEN；不得写“Notion 可用”。
 - **Vercel**：CIMD 仍 BLOCKED；**Figma**：历史 token 可用（47 tools），owner 迁移未做。
 - 8h/72h 观测未开始；旧 DSH Notion 连接与旧 `NOTION_*`/`LINEAR_*` refresh env 尚未清理，等观测通过后按 `AUTH-READY.md` §1.9 执行。\n\n## 5. 状态语义（避免误判）

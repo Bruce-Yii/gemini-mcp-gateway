@@ -52,7 +52,7 @@
   - DSH 与网关必须是两个独立 client / 独立 grant；
   - 二选一：网关独立授权，或 DSH 做 token broker；**网关独立授权是唯一默认，Notion/Linear 生产已按此切换**。
 - **当前生产授权事实（`69af629`）**：
-  - Linear：`static_bearer` PAT，`url=https://mcp.linear.app/mcp/readonly`，`tokenEnv=LINEAR_API_KEY`；不 refresh，实测 27 tools、`list_teams` 成功。
+  - Linear：`static_bearer` PAT，`url=https://mcp.linear.app/mcp`（全权限，2026-11-30 用户拍板放开），`tokenEnv=LINEAR_API_KEY`；不 refresh，上游 `/mcp` 实测 60 tools（含 24 个写工具）、`list_teams` 成功。
   - Notion：网关自有 OAuth/DCR，v2 grant `owner=gateway`、`source=gateway-dcr`、`refresh=yes`；DSH 侧不再是 owner。PR #31 已合并并随 `69af629` 部署，2026-11-24T19:16Z（Gemini）与 19:23Z（ChatGPT）两端实测 53 tools `observed` 且 `notion__notion_get_self` 返回真实工作空间；当前进入 8h/72h 稳定性观测期。
   - Vercel：OAuth-only，必须 `offline_access`；CIMD 被 AS 拒绝，BLOCKED。
   - Figma 等历史配置仍可能标 `grantOwner=dsh`；`owner=dsh` 只是迁移兼容值，不是产品 owner 类型；完全态 owner 见 `docs/FRAMEWORK-FULL.md`。
