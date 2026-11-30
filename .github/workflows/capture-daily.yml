@@ -177,7 +177,7 @@ jobs:
             console.log("free model executed: model=" + run.model + " at " + run.executedAt);
           ' "$OUT"
       - name: Run active closures with the real free model
-        if: ${{ github.event.inputs.closure_records != '' }}
+        if: ${{ always() && github.event.inputs.closure_records != '' }}
         env:
           ANALYZER_BASE_URL: ${{ secrets.ANALYZER_BASE_URL }}
           ANALYZER_API_KEY: ${{ secrets.ANALYZER_API_KEY }}
@@ -186,7 +186,7 @@ jobs:
           SINCE: ${{ github.event.inputs.closure_since }}
           UNTIL: ${{ github.event.inputs.closure_until }}
         run: |
-          set -uo pipefail
+          set -uxo pipefail
           mkdir -p work/closure-output
           FAILED=0
           IFS=',' read -ra ITEMS <<< "$RECORDS"
@@ -260,6 +260,7 @@ jobs:
           git pull --rebase
           git push
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: capture-digest
           path: |
@@ -341,12 +342,14 @@ jobs:
           git pull --rebase
           git push
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: capture-weekly-review
           path: |
             work/weekly
             docs/eval/weekly-*.md
           retention-days: 30
+
 
 
 
