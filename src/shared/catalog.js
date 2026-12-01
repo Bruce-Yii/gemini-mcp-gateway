@@ -320,11 +320,25 @@ export function searchEntries(entries, rawQuery, options = {}) {
     const matched = [];
     const seen = new Set();
     for (const name of query.names) {
-      const exact = entries.find(
-        (entry) =>
-          (!explicitServer || String(entry.server).toLowerCase() === explicitServer) &&
-          (entry.name.toLowerCase() === name.toLowerCase() || entry.tool.toLowerCase() === name.toLowerCase()),
+      const wanted = name.toLowerCase();
+      // BC-024: one tool is addressable by two spellings — the display name uses
+      // hyphens (notion__notion-get-self) while the callName uses underscores
+      // (notion__notion_get_self). "select:" must resolve both to the same entry,
+      // otherwise the model copies the callName and gets 0 matches (no schema).
+      const canonical = (value) => String(value ?? '').toLowerCase().replace(/-/g, '_');
+      const wantedCanonical = canonical(name);
+      const inScope = (entry) => !explicitServer || String(entry.server).toLowerCase() === explicitServer;
+      let exact = entries.find(
+        (entry) => inScope(entry)
+          && (entry.name.toLowerCase() === wanted || entry.tool.toLowerCase() === wanted),
       );
+      if (!exact) {
+        const candidates = entries.filter((entry) => inScope(entry)
+          && (canonical(entry.name) === wantedCanonical || canonical(entry.tool) === wantedCanonical));
+        exact = candidates.length === 1
+          ? candidates[0]
+          : candidates.find((entry) => canonical(entry.tool) === wantedCanonical);
+      }
       if (exact && !seen.has(exact.name)) {
         seen.add(exact.name);
         matched.push({ ...exact, score: 1000 });

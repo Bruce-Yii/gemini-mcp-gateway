@@ -752,34 +752,55 @@ function extractFirstText(result) {
 
 export function subCallStatsOf(envelope) {
   const events = Array.isArray(envelope?.events) ? envelope.events : [];
-  let calls = 0;
-  let failures = 0;
+  let eventCalls = 0;
+  let eventFailures = 0;
+  // Client-observed failures: the browser/LLM script catches per-call errors and
+  // returns them inside the sandbox result (result.errors[]). Those calls never
+  // surface as failed upstream events (e.g. 6 Notion sub-queries rejected before
+  // reaching the upstream), so without this the "known 7 errors" were invisible.
+  let clientToolCalls = 0;
+  let clientErrors = 0;
+  let sandboxThrown = 0;
+
   for (const event of events) {
-    const type = String(event?.type ?? '');
-    if (!['upstream', 'upstream_call', 'tool_call', 'sandbox'].includes(type)) continue;
+    const type = String(event?.type ?? "");
+    if (!["upstream", "upstream_call", "tool_call", "sandbox"].includes(type)) continue;
     const payload = event?.payload ?? {};
-    if (type === 'upstream' || type === 'upstream_call' || type === 'tool_call') {
-      calls += 1;
+    if (type === "upstream" || type === "upstream_call" || type === "tool_call") {
+      eventCalls += 1;
       const result = payload.result;
       if (payload.ok === false || result?.ok === false || result?.isError === true) {
-        failures += 1;
+        eventFailures += 1;
         continue;
       }
-      const serialized = JSON.stringify(result ?? payload.error ?? '');
-      if (/"isError"\s*:\s*true/.test(serialized)) { failures += 1; continue; }
-      if (/"error"\s*:\s*(?!null)/.test(serialized)) { failures += 1; continue; }
-      // The gateway surfaces many upstream failures as plain text inside a
-      // content block (no isError flag), e.g. Linear "Input validation error:
-      // Invalid arguments" or GitHub "Failed to get file contents ... 404".
-      if (/^\s*(failed to|error\b|input validation error|invalid arguments?|not found|unknown tool|mcp error)/i.test(extractFirstText(result))) { failures += 1; continue; }
-      if (payload.error) failures += 1;
+      const serialized = JSON.stringify(result ?? payload.error ?? "");
+      if (/"isError"\s*:\s*true/.test(serialized)) { eventFailures += 1; continue; }
+      if (/"error"\s*:\s*(?!null)/.test(serialized)) { eventFailures += 1; continue; }
+      // Plain-text upstream failures (Linear input validation, GitHub 404/ref).
+      if (/^\s*(failed to|error\b|input validation error|invalid arguments?|not found|unknown tool|mcp error)/i.test(extractFirstText(result))) { eventFailures += 1; continue; }
+      if (payload.error) eventFailures += 1;
       continue;
     }
-    // sandbox events carry the JS output; a thrown execute error is a sub-call failure.
-    const output = String(payload.output ?? '');
-    if (/execute error|isError":true|Error:/.test(output)) failures += 1;
+    // sandbox event: { tool, code, output } where output is usually an object
+    // { result, logs, toolCalls }. Stringifying it to "[object Object]" is exactly
+    // the bug that hid client-side sub-call failures.
+    const output = payload.output;
+    if (output && typeof output === "object") {
+      if (Array.isArray(output.toolCalls)) clientToolCalls = Math.max(clientToolCalls, output.toolCalls.length);
+      const clientErrList = output?.result?.errors;
+      if (Array.isArray(clientErrList)) clientErrors = Math.max(clientErrors, clientErrList.length);
+      continue;
+    }
+    const asText = String(output ?? "");
+    if (/execute error|isError":true|Error:/.test(asText)) sandboxThrown += 1;
   }
-  return { calls, failures };
+
+  // Both views describe the SAME call set, just partially: take the more complete
+  // one per envelope instead of summing (summing double-counts every call that
+  // appears in both the upstream events and the sandbox toolCalls list).
+  const calls = Math.max(eventCalls, clientToolCalls);
+  const failures = Math.max(eventFailures, clientErrors) + sandboxThrown;
+  return { calls, failures, eventCalls, eventFailures, clientCalls: clientToolCalls, clientErrors };
 }
 
 export function aggregateEnvelopes(envelopes, { date = '' } = {}) {

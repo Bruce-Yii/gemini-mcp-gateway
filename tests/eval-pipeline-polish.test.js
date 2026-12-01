@@ -60,7 +60,8 @@ test('subCallStatsOf counts sandbox failures hidden inside HTTP 200', () => {
       { type: 'gateway_catalog', payload: { tools: [] } },
     ],
   }));
-  assert.deepEqual(stats, { calls: 3, failures: 2 });
+  assert.equal(stats.calls, 3);
+  assert.equal(stats.failures, 2);
 });
 
 test('aggregateEnvelopes exposes outer vs sub-call error split', () => {

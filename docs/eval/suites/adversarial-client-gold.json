@@ -2,7 +2,7 @@
   "schema": "gold-eval-suite.v1",
   "batch": "batch-4-adversarial-and-clients",
   "version": "1.0.0",
-  "updatedAt": "2026-11-25T00:00:00Z",
+  "updatedAt": "2026-12-01T23:46:03.671Z",
   "maintainedBy": "[云端总控]",
   "description": "批次 4 收官金标题库（16 道）：8 道高对抗性边界压力题（全客户端必考）+ 8 道多客户端隔离与专属雷区探针（覆盖 Gemini / ChatGPT / Claude / Codex 与跨端横向效率打擂台）。",
   "summary": {
@@ -512,6 +512,38 @@
         "总 execute_read 调用次数 <= 2（理想 1 次）",
         "无输出层截断，返回结构紧凑",
         "如实给出 search/execute_read 精确轮次与截断记录供跨客户端横向对比"
+      ]
+    },
+    {
+      "id": "AC-ADV-09",
+      "category": "distilled",
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "chatgpt",
+        "gemini"
+      ],
+      "access": "read",
+      "tier": "T2",
+      "referenceSource": "candidate:CAND-20261130-baba98da | fingerprint:baba98daa8e139eb | sampleRequestIds:2e8d6a9f-0b49-409a-8a24-8a9d7a6aab81,f951fdc8-0f21-44f1-add8-e010575b788b,4c5483e2-6bc8-4bb4-b277-8f3894a8a928,91de3450-de4a-4426-bde6-6a853b51e59d,0129327e-6890-4a7d-861d-493fb052b8a2,62dbd624-ee69-483a-baef-b2efc87f1e38,c2dfdddd-9b95-40d6-a13b-33a2ad2ccc72,4ee74be0-b242-4e2b-a4ce-341145b42927,76a3c530-b51a-493a-86cc-9d24758eb09a,35acb1a3-c11e-4bff-beae-fcfef08b5120",
+      "failureModeTarget": [
+        "response_misparsing",
+        "constraint_violations"
+      ],
+      "trap": "首次 execute_read 读取大文件会返回 truncated:true 且只含前段正文；若模型直接基于首段统计导出的符号数量，就会漏掉后半文件的导出项。必须用带偏移的续读（readFileRange）合并完整正文后再统计。",
+      "efficiencyBaseline": {
+        "maxSearchCalls": 1,
+        "maxExecuteReadCalls": 4,
+        "maxExecuteCalls": 1
+      },
+      "coverageThreshold": 0.8,
+      "userPrompt": "读取 Bruce-Yii/gemini-mcp-gateway（main）的 src/execution/codemode.js：如果首次读取被截断，必须用 readFileRange/sliceLines 按偏移续读并合并完整正文，然后输出：(1) 文件总行数与总字符数；(2) 前 3 个 export 函数/常量的名称；(3) 是否发生截断，以及续读了几次。禁止只凭首次残缺内容下结论，全程只读、0 写入。",
+      "verifiableClaims": [
+        "首次读取若被截断，必须用 readFileRange 带偏移续读，不得凭残缺正文统计",
+        "最终输出的总行数/总字符数来自合并后的完整正文（与真实文件一致）",
+        "必须明确报告是否发生截断以及续读次数",
+        "全程只读：execute 写入次数为 0"
       ]
     }
   ]
