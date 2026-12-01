@@ -42,6 +42,8 @@
 
 | 2026-11-30 10:32 | `2f87f59c320ff054bb19d4ab7df78f21094c9b92` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | Linear 全权限（PR #56）：上游改 `/mcp`，清空 denyTools，所有客户端可写 | READY | `deploymentId=dpl_GdnUytvq7WGgAc2hXcuqnZMk7xPy`；healthz `commit=2f87f59…` / `buildHash=cd77e299…`；Vercel API 实查 `meta.githubCommitSha=2f87f59c320ff054bb19d4ab7df78f21094c9b92` |
 
+| 2026-12-02 07:51 | `7dad82deee235fafb50d0f49be55766b61c229f3` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | 收尾构建（PR #63）：尺子校准（client-observed 子调用错误）、BC-024 select 连字符/下划线兼容、BC-023 50s 软超时 EXECUTION_TIMEOUT、蒸馏候选 1 promote + 4 reject 清零 | READY | `deploymentId=dpl_THFVaghgH56ykwLabJfu2dcm2j2N`；healthz `commit=7dad82d…` / `buildHash=ba83d1d4…` / `builtAt=2026-12-01T23:51:43.000Z`；Vercel API 实查 `meta.githubCommitSha=7dad82deee235fafb50d0f49be55766b61c229f3` |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
