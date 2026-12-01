@@ -1,6 +1,298 @@
 {
   "schema": "gold-eval-candidates.v1",
-  "updatedAt": "2026-11-24T23:17:30.788Z",
-  "ignoredFingerprints": [],
-  "candidates": []
+  "updatedAt": "2026-12-01T23:46:11.271Z",
+  "ignoredFingerprints": [
+    "36c050b4737e8c9f",
+    "74541350e0c0cf70",
+    "5e198a1720268efe",
+    "cd991f0ca2001137"
+  ],
+  "candidates": [
+    {
+      "candidateId": "CAND-20261130-baba98da",
+      "fingerprint": "baba98daa8e139eb",
+      "status": "promoted",
+      "primarySignal": "truncation_reread",
+      "triggerSignals": [
+        "truncation_reread",
+        "slow_or_unexpected"
+      ],
+      "severityWeight": 3,
+      "upstream": "github",
+      "tool": "execute_read",
+      "affectedClients": [
+        "chatgpt",
+        "gemini"
+      ],
+      "buildCommits": [
+        "69af629d0b145f8feea30d32b4bb737db5c34c5a",
+        "2f87f59c320ff054bb19d4ab7df78f21094c9b92",
+        "13287877a0de4b9e9c9a0ce78577a4db9c3a3ca4"
+      ],
+      "seenCount": 13,
+      "priorityScore": 17.13,
+      "firstSeenAt": "2026-11-30T05:00:00.000Z",
+      "lastSeenAt": "2026-11-30T05:00:00.000Z",
+      "sampleRequestIds": [
+        "2e8d6a9f-0b49-409a-8a24-8a9d7a6aab81",
+        "f951fdc8-0f21-44f1-add8-e010575b788b",
+        "4c5483e2-6bc8-4bb4-b277-8f3894a8a928",
+        "91de3450-de4a-4426-bde6-6a853b51e59d",
+        "0129327e-6890-4a7d-861d-493fb052b8a2",
+        "62dbd624-ee69-483a-baef-b2efc87f1e38",
+        "c2dfdddd-9b95-40d6-a13b-33a2ad2ccc72",
+        "4ee74be0-b242-4e2b-a4ce-341145b42927",
+        "76a3c530-b51a-493a-86cc-9d24758eb09a",
+        "35acb1a3-c11e-4bff-beae-fcfef08b5120"
+      ],
+      "redactedEvidence": {
+        "status": 200,
+        "truncated": true,
+        "rereadTool": "execute_read",
+        "rereadStatus": 200
+      },
+      "draftTask": {
+        "upstream": "github",
+        "access": "read",
+        "tier": "T2",
+        "failureModeTarget": [
+          "response_misparsing",
+          "constraint_violations"
+        ],
+        "trap": "首次 execute_read 读取大文件会返回 truncated:true 且只含前段正文；若模型直接基于首段统计导出的符号数量，就会漏掉后半文件的导出项。必须用带偏移的续读（readFileRange）合并完整正文后再统计。",
+        "userPromptDraft": "读取 Bruce-Yii/gemini-mcp-gateway（main）的 src/execution/codemode.js：如果首次读取被截断，必须用 readFileRange/sliceLines 按偏移续读并合并完整正文，然后输出：(1) 文件总行数与总字符数；(2) 前 3 个 export 函数/常量的名称；(3) 是否发生截断，以及续读了几次。禁止只凭首次残缺内容下结论，全程只读、0 写入。",
+        "verifiableClaimsDraft": [
+          "首次读取若被截断，必须用 readFileRange 带偏移续读，不得凭残缺正文统计",
+          "最终输出的总行数/总字符数来自合并后的完整正文（与真实文件一致）",
+          "必须明确报告是否发生截断以及续读次数",
+          "全程只读：execute 写入次数为 0"
+        ],
+        "efficiencyBaseline": {
+          "maxSearchCalls": 1,
+          "maxExecuteReadCalls": 4,
+          "maxExecuteCalls": 1
+        }
+      },
+      "promotedTaskId": "AC-ADV-09",
+      "rejectedReason": null,
+      "promotedAt": "2026-12-01T23:46:03.671Z"
+    },
+    {
+      "candidateId": "CAND-20261130-36c050b4",
+      "fingerprint": "36c050b4737e8c9f",
+      "status": "rejected_noise",
+      "primarySignal": "slow_or_unexpected",
+      "triggerSignals": [
+        "slow_or_unexpected"
+      ],
+      "severityWeight": 2,
+      "upstream": "github",
+      "tool": "execute",
+      "affectedClients": [
+        "gemini"
+      ],
+      "buildCommits": [
+        "69af629d0b145f8feea30d32b4bb737db5c34c5a",
+        "2f87f59c320ff054bb19d4ab7df78f21094c9b92"
+      ],
+      "seenCount": 21,
+      "priorityScore": 8.92,
+      "firstSeenAt": "2026-11-30T05:00:00.000Z",
+      "lastSeenAt": "2026-11-30T05:00:00.000Z",
+      "sampleRequestIds": [
+        "7373df0c-676f-47fe-8ae3-3655f074e16b",
+        "1edfeb70-1fa1-4f53-b533-97fe65c80591",
+        "60385df2-e2ad-4579-ad26-0f74131d5666",
+        "836de074-b33d-43b7-b22f-b521de261d18",
+        "55d21fa4-1383-45a0-afe9-3a8f35f610c5",
+        "2b8cad13-3381-418a-a8ca-15d13057d8fa",
+        "c61155f7-9220-4450-85ea-fa7d973b3620",
+        "6b4a7bed-c4fd-47a1-bcd5-65ac0c4575d3",
+        "d68e204d-8083-4e74-925a-40095a7ec7fb",
+        "f04cdeee-4a63-41af-9b3b-53f326aedfc1"
+      ],
+      "redactedEvidence": {
+        "durationMs": 17709,
+        "status": 200
+      },
+      "draftTask": {
+        "upstream": "github",
+        "access": "read",
+        "tier": "T2",
+        "failureModeTarget": [
+          "failed_error_recovery"
+        ],
+        "trap": "待人工精修：slow_or_unexpected — execute",
+        "userPromptDraft": "",
+        "verifiableClaimsDraft": [],
+        "efficiencyBaseline": {
+          "maxSearchCalls": 2,
+          "maxExecuteReadCalls": 2,
+          "maxExecuteCalls": 2
+        }
+      },
+      "promotedTaskId": null,
+      "rejectedReason": "仅延迟信号（slow_or_unexpected，21 次）且无失败契约：慢调用属性能噪声，正确性已由 AC-CL-08 的 efficiencyBaseline 覆盖，无法稳定复现为确定性任务。",
+      "reviewNote": "仅延迟信号（slow_or_unexpected，21 次）且无失败契约：慢调用属性能噪声，正确性已由 AC-CL-08 的 efficiencyBaseline 覆盖，无法稳定复现为确定性任务。",
+      "rejectedAt": "2026-12-01T23:46:11.035Z"
+    },
+    {
+      "candidateId": "CAND-20261130-74541350",
+      "fingerprint": "74541350e0c0cf70",
+      "status": "rejected_noise",
+      "primarySignal": "search_thrash",
+      "triggerSignals": [
+        "search_thrash"
+      ],
+      "severityWeight": 2,
+      "upstream": "gateway",
+      "tool": "search",
+      "affectedClients": [
+        "chatgpt"
+      ],
+      "buildCommits": [
+        "13287877a0de4b9e9c9a0ce78577a4db9c3a3ca4",
+        "69af629d0b145f8feea30d32b4bb737db5c34c5a"
+      ],
+      "seenCount": 4,
+      "priorityScore": 4.64,
+      "firstSeenAt": "2026-11-30T05:00:00.000Z",
+      "lastSeenAt": "2026-11-30T05:00:00.000Z",
+      "sampleRequestIds": [
+        "9a847229-80e8-42b6-b88f-f1fdb4486635",
+        "095be716-d5a6-481f-9067-ff7d8842fa3f",
+        "a5b8f4dc-cad5-4a92-9c51-525d89279bc3",
+        "4a7ed854-8612-4812-ba94-1cc118eb0d95",
+        "35137f86-368d-423a-b5de-0b8fff0475f9",
+        "bc9db992-df17-46be-b6d6-f090501056f5",
+        "5d75bbc7-1a26-436c-92f5-504b78d6e3e9",
+        "0d149669-5836-4c22-a5d8-f09d140ca894",
+        "0ce6634b-2273-40f9-ad41-dfdb6ef60036",
+        "e4ab012f-1667-4d9d-89fd-479694aaa3a9"
+      ],
+      "redactedEvidence": {
+        "consecutiveSearch": 8,
+        "firstTs": "2026-11-25T00:11:23.134Z",
+        "lastTs": "2026-11-25T00:11:30.531Z"
+      },
+      "draftTask": {
+        "upstream": "gateway",
+        "access": "read",
+        "tier": "T2",
+        "failureModeTarget": [
+          "wrong_tool_selection"
+        ],
+        "trap": "待人工精修：search_thrash — search",
+        "userPromptDraft": "",
+        "verifiableClaimsDraft": [],
+        "efficiencyBaseline": {
+          "maxSearchCalls": 2,
+          "maxExecuteReadCalls": 2,
+          "maxExecuteCalls": 2
+        }
+      },
+      "promotedTaskId": null,
+      "rejectedReason": "search_thrash 已被现有任务覆盖：BC-014 已在三端 prompts 加固 search 引导，且 AC-CL-08/AC-CL-03 均带搜索预算基线，单独建题会与效率门重复。",
+      "reviewNote": "search_thrash 已被现有任务覆盖：BC-014 已在三端 prompts 加固 search 引导，且 AC-CL-08/AC-CL-03 均带搜索预算基线，单独建题会与效率门重复。",
+      "rejectedAt": "2026-12-01T23:46:11.130Z"
+    },
+    {
+      "candidateId": "CAND-20261130-5e198a17",
+      "fingerprint": "5e198a1720268efe",
+      "status": "rejected_noise",
+      "primarySignal": "slow_or_unexpected",
+      "triggerSignals": [
+        "slow_or_unexpected"
+      ],
+      "severityWeight": 2,
+      "upstream": "linear",
+      "tool": "execute_read",
+      "affectedClients": [
+        "gemini"
+      ],
+      "buildCommits": [
+        "69af629d0b145f8feea30d32b4bb737db5c34c5a"
+      ],
+      "seenCount": 1,
+      "priorityScore": 2,
+      "firstSeenAt": "2026-11-30T05:00:00.000Z",
+      "lastSeenAt": "2026-11-30T05:00:00.000Z",
+      "sampleRequestIds": [
+        "40ff5d66-d66d-49b6-8d96-03e455391916"
+      ],
+      "redactedEvidence": {
+        "durationMs": 9056,
+        "status": 200
+      },
+      "draftTask": {
+        "upstream": "linear",
+        "access": "read",
+        "tier": "T2",
+        "failureModeTarget": [
+          "failed_error_recovery"
+        ],
+        "trap": "待人工精修：slow_or_unexpected — execute_read",
+        "userPromptDraft": "",
+        "verifiableClaimsDraft": [],
+        "efficiencyBaseline": {
+          "maxSearchCalls": 2,
+          "maxExecuteReadCalls": 2,
+          "maxExecuteCalls": 2
+        }
+      },
+      "promotedTaskId": null,
+      "rejectedReason": "单次 Linear 慢调用（n=1），无错误、无稳定契约，属噪声；上游延迟不可确定性复现。",
+      "reviewNote": "单次 Linear 慢调用（n=1），无错误、无稳定契约，属噪声；上游延迟不可确定性复现。",
+      "rejectedAt": "2026-12-01T23:46:11.205Z"
+    },
+    {
+      "candidateId": "CAND-20261130-cd991f0c",
+      "fingerprint": "cd991f0ca2001137",
+      "status": "rejected_noise",
+      "primarySignal": "slow_or_unexpected",
+      "triggerSignals": [
+        "slow_or_unexpected"
+      ],
+      "severityWeight": 2,
+      "upstream": "unknown",
+      "tool": "execute_read",
+      "affectedClients": [
+        "gemini"
+      ],
+      "buildCommits": [
+        "69af629d0b145f8feea30d32b4bb737db5c34c5a"
+      ],
+      "seenCount": 1,
+      "priorityScore": 2,
+      "firstSeenAt": "2026-11-30T05:00:00.000Z",
+      "lastSeenAt": "2026-11-30T05:00:00.000Z",
+      "sampleRequestIds": [
+        "84b361db-6005-40fa-bfa0-f0bd26e07bc0"
+      ],
+      "redactedEvidence": {
+        "durationMs": 8239,
+        "status": 200
+      },
+      "draftTask": {
+        "upstream": "unknown",
+        "access": "read",
+        "tier": "T2",
+        "failureModeTarget": [
+          "failed_error_recovery"
+        ],
+        "trap": "待人工精修：slow_or_unexpected — execute_read",
+        "userPromptDraft": "",
+        "verifiableClaimsDraft": [],
+        "efficiencyBaseline": {
+          "maxSearchCalls": 2,
+          "maxExecuteReadCalls": 2,
+          "maxExecuteCalls": 2
+        }
+      },
+      "promotedTaskId": null,
+      "rejectedReason": "unknown 上游单次慢调用（n=1），缺乏可归因的上游/工具身份，证据不足以建题，归为噪声。",
+      "reviewNote": "unknown 上游单次慢调用（n=1），缺乏可归因的上游/工具身份，证据不足以建题，归为噪声。",
+      "rejectedAt": "2026-12-01T23:46:11.271Z"
+    }
+  ]
 }

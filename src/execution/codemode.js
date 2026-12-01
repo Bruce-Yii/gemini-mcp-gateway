@@ -99,6 +99,11 @@ const RESERVED_TOOL_IDENTS = new Set([
   'setTimeout', 'clearTimeout', 'safeAll', 'unwrap', 'unwrapBatch',
 ]);
 const EXEC_TIMEOUT_MS = 30000;
+// BC-023: Vercel kills the function at 60s, which used to surface as a 39-byte
+// truncated body. Keep a deliberate soft budget BELOW that hard limit so the
+// model gets a structured EXECUTION_TIMEOUT instead of an opaque truncation.
+export const SOFT_EXEC_TIMEOUT_MS = 50000;
+const VERCEL_HARD_TIMEOUT_MS = 60000;
 const ARG_FIELD_MAX = 200; // cap each arg field in the audit trail (prevents context leak)
 const DEFAULT_MAX_LOG_CHARS = 4000; // cap serialized console logs so a chatty script cannot flood context
 
@@ -1079,6 +1084,34 @@ export function pickScriptLoc(stack, codeStartLine, codeLines = 1) {
   return null;
 }
 
+/**
+ * BC-023: a run that hits its wall-clock budget must fail with a machine-readable
+ * code plus enough partial context (how many sub-calls started, which one was
+ * last started and therefore likely stuck) for the model to retry narrowly
+ * instead of seeing an empty 39-character body from the platform kill.
+ */
+function makeExecutionTimeoutError(budgetMs, startedCalls, toolCalls) {
+  const recorded = Array.isArray(toolCalls) ? toolCalls : [];
+  const lastTool = recorded.length ? String(recorded[recorded.length - 1]?.name ?? '') || null : null;
+  const message = `EXECUTION_TIMEOUT: execute overall timeout (${budgetMs}ms) — exceeded the `
+    + `${budgetMs}ms soft budget (platform hard limit ${VERCEL_HARD_TIMEOUT_MS}ms); started ${startedCalls} upstream sub-call(s) `
+    + `and recorded ${recorded.length} tool call(s)`
+    + `${lastTool ? `, last started: ${lastTool}` : ''}. Narrow the script (smaller range/pagination) and retry.`;
+  const error = new Error(message);
+  error.name = 'Error'; // keep the legacy model-facing error type
+  error.code = 'EXECUTION_TIMEOUT';
+  error.__dshTimeoutDetails = {
+    code: 'EXECUTION_TIMEOUT',
+    budgetMs,
+    hardLimitMs: VERCEL_HARD_TIMEOUT_MS,
+    startedCalls,
+    recordedCalls: recorded.length,
+    lastStartedTool: lastTool,
+    toolCalls: recorded.map((call) => call?.name ?? null).filter(Boolean).slice(-10),
+  };
+  return error;
+}
+
 function makeErrorOutput(err, logs, toolCalls, scriptLoc) {
   const info = errorInfo(err, scriptLoc);
   // F-01: `out.error` is part of the model-facing output shape (status/error).
@@ -1098,6 +1131,10 @@ function makeErrorOutput(err, logs, toolCalls, scriptLoc) {
     toolCalls,
     isError: true,
   });
+  if (err?.code === 'EXECUTION_TIMEOUT') {
+    info.code = 'EXECUTION_TIMEOUT';
+    info.details = err.__dshTimeoutDetails ?? { code: 'EXECUTION_TIMEOUT' };
+  }
   out.status = 'error';
   out.error = info;
   const baseToJSON = out.toJSON;
@@ -1943,7 +1980,10 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
     ');',
   ].join('\n');
 
-  const totalMs = totalTimeout ?? Math.max(timeout * 2, 1000);
+  // BC-023: never let one sandbox run reach the 60s platform kill. An explicit
+  // smaller budget still wins, and the caller cannot raise it above the soft cap.
+  const requestedMs = totalTimeout ?? Math.max(timeout * 2, 1000);
+  const totalMs = Math.min(requestedMs, SOFT_EXEC_TIMEOUT_MS);
   const controller = new AbortController();
   const runner = createRunner({
     limits: {
@@ -2003,7 +2043,10 @@ export function runInSandbox({ code, tools, callTool, maxCalls = DEFAULT_MAX_CAL
   return withDeadline(run, totalMs, `execute overall timeout (${totalMs}ms)`, () => controller.abort())
     .catch((err) => {
       const scriptLoc = err?.__dshScriptLoc;
-      const e = err?.code === 'RUN_TIMEOUT' ? new Error(`execute overall timeout (${totalMs}ms)`) : err;
+      const isTimeout = err?.code === 'RUN_TIMEOUT'
+        || err?.code === 'EXECUTION_TIMEOUT'
+        || /overall timeout/i.test(String(err?.message ?? ''));
+      const e = isTimeout ? makeExecutionTimeoutError(totalMs, calls, toolCalls) : err;
       return makeErrorOutput(e, logs, toolCalls, scriptLoc);
     });
 }
