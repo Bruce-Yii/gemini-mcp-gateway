@@ -531,7 +531,10 @@ test('rebuildIndex: aggregates multiple suites, tiers and clients deterministica
     assert.deepEqual(index.byUpstream.github, ['A-1', 'B-1']);
     assert.deepEqual(index.byClient.gemini.dedicatedProbes, ['A-2']);
     assert.deepEqual(index.byClient.chatgpt.dedicatedProbes, ['B-1']);
-    assert.deepEqual(index.byClient.gemini.recommendedT1, ['A-1', 'B-1']);
+    assert.deepEqual(index.byClient.gemini.recommendedT1, ['A-1']);
+    assert.deepEqual(index.byClient.chatgpt.recommendedT1, ['A-1', 'B-1']);
+    assert.deepEqual(index.tiers.T2.taskIds, ['A-1', 'A-2', 'B-1']);
+    assert.deepEqual(index.tiers.T3.taskIds, ['A-1', 'A-2', 'B-1']);
     assert.equal(index.entries.length, 3);
     assert.equal(index.entries[0].file, 'a-gold.json');
   } finally {
