@@ -119,7 +119,7 @@ test('item1: all three physical client prompts carry the Linear fields + Notion 
     const read = fullDescription(platform, 'execute_read');
     for (const description of [execute, read]) {
       assert.match(description, /Linear list_issues/, `${platform}: Linear hint`);
-      assert.match(description, /identifier, title, status, team, url, updatedAt/, `${platform}: fields enum`);
+      assert.match(description, /id, title, status, team, url, updatedAt/, `${platform}: fields enum`);
       assert.match(description, /32-hex/, `${platform}: Notion 32-hex id`);
       assert.match(description, /list-recent-pages \/ list-private-pages/, `${platform}: Notion list tools`);
     }
