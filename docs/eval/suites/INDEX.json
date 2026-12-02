@@ -1,7 +1,7 @@
 {
   "schema": "gold-eval-index.v1",
   "version": "1.0.0",
-  "updatedAt": "2026-12-01T23:46:03.671Z",
+  "updatedAt": "2026-12-02T02:55:00.000Z",
   "maintainedBy": "[云端总控]",
   "runnerProtocol": "docs/eval/suites/RUNNER.md",
   "totalTasks": 67,
@@ -30,7 +30,12 @@
   "tiers": {
     "T0": {
       "name": "极速烟测（4 题，纯只读 ~3 分钟）",
-      "taskIds": []
+      "taskIds": [
+        "MK-GH-02",
+        "VLF-VC-01",
+        "VLF-LN-01",
+        "UA-ATL-01"
+      ]
     },
     "T1": {
       "name": "日常高频回归与防串伤（全 T1 精题，纯只读）",
@@ -61,35 +66,56 @@
     "T2": {
       "name": "新客户端画像与公共层大改压测（T1 + T2）",
       "taskIds": [
+        "AC-ADV-01",
+        "AC-ADV-02",
         "AC-ADV-03",
         "AC-ADV-04",
         "AC-ADV-05",
+        "AC-ADV-06",
         "AC-ADV-07",
         "AC-ADV-08",
         "AC-CL-01",
+        "AC-CL-03",
         "AC-CL-04",
+        "AC-CL-05",
         "AC-CL-06",
+        "AC-CL-07",
+        "AC-CL-08",
         "AC-ADV-09",
         "MK-GH-01",
+        "MK-GH-02",
         "MK-GH-03",
         "MK-GH-04",
         "MK-GH-05",
         "MK-GH-07",
+        "MK-NT-01",
+        "MK-NT-02",
         "MK-NT-03",
         "MK-NT-05",
+        "UA-UNI-01",
         "UA-UNI-02",
         "UA-UNI-03",
+        "UA-UNI-04",
+        "UA-UNI-05",
         "UA-UNI-06",
         "UA-UNI-07",
         "UA-UNI-08",
+        "UA-ATL-01",
+        "UA-ATL-02",
         "UA-ATL-03",
+        "UA-ATL-04",
         "UA-ATL-05",
+        "UA-ATL-06",
         "UA-ATL-07",
         "UA-ATL-08",
+        "VLF-VC-01",
         "VLF-VC-02",
         "VLF-VC-03",
+        "VLF-VC-04",
         "VLF-VC-06",
+        "VLF-LN-01",
         "VLF-LN-02",
+        "VLF-LN-03",
         "VLF-LN-05",
         "VLF-LN-06",
         "VLF-FG-01",
@@ -98,20 +124,75 @@
       ]
     },
     "T3": {
-      "name": "全量 66 题权威大考",
+      "name": "全量 67 题权威大考",
       "taskIds": [
+        "AC-ADV-01",
+        "AC-ADV-02",
+        "AC-ADV-03",
+        "AC-ADV-04",
+        "AC-ADV-05",
+        "AC-ADV-06",
+        "AC-ADV-07",
+        "AC-ADV-08",
+        "AC-CL-01",
         "AC-CL-02",
+        "AC-CL-03",
+        "AC-CL-04",
+        "AC-CL-05",
+        "AC-CL-06",
+        "AC-CL-07",
+        "AC-CL-08",
+        "AC-ADV-09",
+        "MK-GH-01",
+        "MK-GH-02",
+        "MK-GH-03",
+        "MK-GH-04",
+        "MK-GH-05",
         "MK-GH-06",
+        "MK-GH-07",
         "MK-GH-08",
         "MK-GH-09",
+        "MK-NT-01",
+        "MK-NT-02",
+        "MK-NT-03",
         "MK-NT-04",
+        "MK-NT-05",
         "MK-NT-06",
         "MK-NT-07",
+        "UA-UNI-01",
+        "UA-UNI-02",
+        "UA-UNI-03",
+        "UA-UNI-04",
+        "UA-UNI-05",
+        "UA-UNI-06",
+        "UA-UNI-07",
+        "UA-UNI-08",
+        "UA-ATL-01",
+        "UA-ATL-02",
+        "UA-ATL-03",
+        "UA-ATL-04",
+        "UA-ATL-05",
+        "UA-ATL-06",
+        "UA-ATL-07",
+        "UA-ATL-08",
+        "VLF-VC-01",
+        "VLF-VC-02",
+        "VLF-VC-03",
+        "VLF-VC-04",
         "VLF-VC-05",
+        "VLF-VC-06",
+        "VLF-LN-01",
+        "VLF-LN-02",
+        "VLF-LN-03",
         "VLF-LN-04",
+        "VLF-LN-05",
+        "VLF-LN-06",
+        "VLF-FG-01",
+        "VLF-FG-02",
         "VLF-FG-03",
         "VLF-FG-04",
-        "VLF-FG-05"
+        "VLF-FG-05",
+        "VLF-FG-06"
       ]
     }
   },
@@ -128,8 +209,6 @@
         "AC-ADV-01",
         "AC-ADV-02",
         "AC-ADV-06",
-        "AC-CL-03",
-        "AC-CL-05",
         "AC-CL-07",
         "AC-CL-08",
         "MK-GH-02",
@@ -162,7 +241,6 @@
         "AC-ADV-02",
         "AC-ADV-06",
         "AC-CL-03",
-        "AC-CL-05",
         "AC-CL-07",
         "AC-CL-08",
         "MK-GH-02",
@@ -191,9 +269,7 @@
         "AC-ADV-01",
         "AC-ADV-02",
         "AC-ADV-06",
-        "AC-CL-03",
         "AC-CL-05",
-        "AC-CL-07",
         "AC-CL-08",
         "MK-GH-02",
         "MK-NT-01",
@@ -219,10 +295,6 @@
         "AC-ADV-01",
         "AC-ADV-02",
         "AC-ADV-06",
-        "AC-CL-03",
-        "AC-CL-05",
-        "AC-CL-07",
-        "AC-CL-08",
         "MK-GH-02",
         "MK-NT-01",
         "MK-NT-02",
@@ -259,6 +331,15 @@
       "AC-CL-07",
       "AC-CL-08",
       "AC-ADV-09",
+      "MK-GH-01",
+      "MK-GH-02",
+      "MK-GH-03",
+      "MK-GH-04",
+      "MK-GH-05",
+      "MK-GH-06",
+      "MK-GH-07",
+      "MK-GH-08",
+      "MK-GH-09",
       "UA-UNI-01",
       "UA-UNI-02",
       "UA-UNI-03",
@@ -288,7 +369,13 @@
       "UA-ATL-02",
       "UA-ATL-04",
       "UA-ATL-07",
-      "UA-ATL-08"
+      "UA-ATL-08",
+      "VLF-VC-01",
+      "VLF-VC-02",
+      "VLF-VC-03",
+      "VLF-VC-04",
+      "VLF-VC-05",
+      "VLF-VC-06"
     ],
     "linear": [
       "AC-ADV-01",
@@ -302,16 +389,37 @@
       "UA-UNI-08",
       "UA-ATL-02",
       "UA-ATL-04",
-      "UA-ATL-06"
+      "UA-ATL-06",
+      "VLF-LN-01",
+      "VLF-LN-02",
+      "VLF-LN-03",
+      "VLF-LN-04",
+      "VLF-LN-05",
+      "VLF-LN-06"
     ],
     "notion": [
       "AC-ADV-06",
       "AC-CL-08",
+      "MK-NT-01",
+      "MK-NT-02",
+      "MK-NT-03",
+      "MK-NT-04",
+      "MK-NT-05",
+      "MK-NT-06",
+      "MK-NT-07",
       "UA-UNI-03",
       "UA-UNI-08",
       "UA-ATL-01",
       "UA-ATL-02",
       "UA-ATL-06"
+    ],
+    "figma": [
+      "VLF-FG-01",
+      "VLF-FG-02",
+      "VLF-FG-03",
+      "VLF-FG-04",
+      "VLF-FG-05",
+      "VLF-FG-06"
     ]
   },
   "entries": [
@@ -641,8 +749,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -652,8 +764,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -663,8 +779,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -674,8 +794,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -685,8 +809,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -696,8 +824,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -707,8 +839,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -718,8 +854,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -729,8 +869,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "github"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -740,8 +884,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -751,8 +899,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -762,8 +914,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -773,8 +929,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -784,8 +944,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -795,8 +959,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -806,8 +974,12 @@
       "batch": "batch-1-mcpmark",
       "tier": "T3",
       "access": "write",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "notion"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": []
     },
@@ -820,7 +992,9 @@
       "upstreams": [
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "faulty_synthesis",
@@ -836,7 +1010,9 @@
       "upstreams": [
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "constraint_violations",
@@ -853,7 +1029,9 @@
         "github",
         "notion"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination",
@@ -869,7 +1047,9 @@
       "upstreams": [
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "task_misunderstanding",
@@ -886,7 +1066,9 @@
         "github",
         "vercel"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing",
@@ -903,7 +1085,9 @@
         "linear",
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "faulty_synthesis",
@@ -921,7 +1105,9 @@
         "github",
         "linear"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination",
@@ -939,7 +1125,9 @@
         "github",
         "notion"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination",
@@ -957,7 +1145,9 @@
         "vercel",
         "notion"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "wrong_tool_selection",
@@ -976,7 +1166,9 @@
         "linear",
         "notion"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination"
@@ -991,7 +1183,9 @@
       "upstreams": [
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "faulty_synthesis",
@@ -1009,7 +1203,9 @@
         "vercel",
         "linear"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing"
@@ -1024,7 +1220,9 @@
       "upstreams": [
         "github"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "failed_error_recovery"
@@ -1041,7 +1239,9 @@
         "linear",
         "notion"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "hallucinated_facts",
@@ -1058,7 +1258,9 @@
         "github",
         "vercel"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "constraint_violations"
@@ -1074,7 +1276,9 @@
         "github",
         "vercel"
       ],
-      "targetClients": [],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "logical_errors",
@@ -1087,8 +1291,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing",
@@ -1101,8 +1309,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing",
@@ -1115,8 +1327,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination",
@@ -1129,8 +1345,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "constraint_violations",
@@ -1143,8 +1363,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "failed_error_recovery",
@@ -1157,8 +1381,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "vercel"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "wrong_tool_selection",
@@ -1171,8 +1399,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "malformed_parameters",
@@ -1185,8 +1417,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "early_termination",
@@ -1199,8 +1435,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T1",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "failed_error_recovery",
@@ -1213,8 +1453,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing",
@@ -1227,8 +1471,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "response_misparsing",
@@ -1241,8 +1489,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "linear"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": false,
       "failureModeTarget": [
         "failed_error_recovery",
@@ -1255,8 +1507,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "wrong_tool_selection",
@@ -1269,8 +1525,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "response_misparsing",
@@ -1283,8 +1543,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "faulty_synthesis",
@@ -1297,8 +1561,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "response_misparsing",
@@ -1311,8 +1579,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T3",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "wrong_tool_selection",
@@ -1325,8 +1597,12 @@
       "batch": "batch-3-vercel-linear-figma",
       "tier": "T2",
       "access": "read",
-      "upstreams": [],
-      "targetClients": [],
+      "upstreams": [
+        "figma"
+      ],
+      "targetClients": [
+        "all"
+      ],
       "rateLimitSensitive": true,
       "failureModeTarget": [
         "failed_error_recovery",

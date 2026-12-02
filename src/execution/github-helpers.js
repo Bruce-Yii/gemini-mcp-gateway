@@ -1046,8 +1046,11 @@ export function isRepoGrepPathIncluded(filePath, includePatterns = []) {
   const path = String(filePath ?? '').replace(/\\/g, '/');
   if (!path) return false;
   const base = path.split('/').pop();
-  for (const pattern of patterns) {
-    if (typeof pattern !== 'string' || pattern === '') continue;
+  for (const rawPattern of patterns) {
+    if (typeof rawPattern !== 'string' || rawPattern === '') continue;
+    const pattern = rawPattern.endsWith('/') && !/[*?]/.test(rawPattern)
+      ? rawPattern + '**'
+      : rawPattern;
     const re = globToRegExp(pattern);
     if (!re) continue;
     if (re.test(path) || (!pattern.includes('/') && re.test(base))) return true;

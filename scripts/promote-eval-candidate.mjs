@@ -119,13 +119,15 @@ export function validatePromotion({ candidate, taskId, userPrompt, verifiableCla
 }
 
 /** Rebuild docs/eval/suites/INDEX.json from every *-gold.json suite. */
+const DEFAULT_T0_IDS = ['MK-GH-02', 'VLF-VC-01', 'VLF-LN-01', 'UA-ATL-01'];
+
 export async function rebuildIndex({ dir = SUITES_DIR, now = new Date() } = {}) {
   const files = (await readdir(dir)).filter((name) => SUITE_FILE_RE.test(name)).sort();
   const previous = await readJson(join(dir, 'INDEX.json'), null);
   const tierNames = previous?.tiers ?? {};
+  const prevT0 = arr(previous?.tiers?.T0?.taskIds);
   const suites = [];
   const entries = [];
-  const tiers = { T0: [], T1: [], T2: [], T3: [] };
   const byUpstream = {};
   const byClient = {};
 
@@ -136,11 +138,12 @@ export async function rebuildIndex({ dir = SUITES_DIR, now = new Date() } = {}) 
     suites.push({ batch: str(suite.batch) || file, file, count: tasks.length });
     for (const task of tasks) {
       const tier = ['T0', 'T1', 'T2', 'T3'].includes(str(task.tier)) ? str(task.tier) : 'T2';
-      tiers[tier].push(task.id);
-      for (const upstream of arr(task.upstreams)) {
+      const upstreams = arr(task.upstreams).length ? arr(task.upstreams) : (str(task.upstream) ? [str(task.upstream)] : []);
+      const targetClients = arr(task.targetClients).length ? arr(task.targetClients) : ['all'];
+      for (const upstream of upstreams) {
         byUpstream[upstream] = [...new Set([...(byUpstream[upstream] ?? []), task.id])];
       }
-      for (const client of arr(task.targetClients)) {
+      for (const client of targetClients) {
         if (client === 'all') continue;
         byClient[client] = byClient[client] ?? { dedicatedProbes: [], recommendedT1: [] };
         byClient[client].dedicatedProbes = [...new Set([...byClient[client].dedicatedProbes, task.id])];
@@ -151,16 +154,28 @@ export async function rebuildIndex({ dir = SUITES_DIR, now = new Date() } = {}) 
         batch: str(suite.batch) || file,
         tier,
         access: str(task.access) || 'read',
-        upstreams: arr(task.upstreams),
-        targetClients: arr(task.targetClients),
+        upstreams,
+        targetClients,
         rateLimitSensitive: task.rateLimitSensitive === true,
         failureModeTarget: arr(task.failureModeTarget),
       });
     }
   }
 
-  const t1Ids = tiers.T1;
-  for (const client of Object.keys(byClient)) byClient[client].recommendedT1 = [...t1Ids];
+  const allIds = entries.map((e) => e.id);
+  const allIdSet = new Set(allIds);
+  const explicitT0 = entries.filter((e) => e.tier === 'T0').map((e) => e.id);
+  const t0Seed = explicitT0.length ? explicitT0 : (prevT0.length ? prevT0 : DEFAULT_T0_IDS);
+  const t0Ids = t0Seed.filter((id) => allIdSet.has(id));
+  const t1Ids = entries.filter((e) => e.tier === 'T0' || e.tier === 'T1').map((e) => e.id);
+  const t2Ids = entries.filter((e) => e.tier === 'T0' || e.tier === 'T1' || e.tier === 'T2').map((e) => e.id);
+  const t3Ids = [...allIds];
+
+  for (const client of Object.keys(byClient)) {
+    byClient[client].recommendedT1 = entries
+      .filter((e) => (e.tier === 'T0' || e.tier === 'T1') && (e.targetClients.includes('all') || e.targetClients.includes(client)))
+      .map((e) => e.id);
+  }
   const index = {
     schema: 'gold-eval-index.v1',
     version: str(previous?.version) || '1.0.0',
@@ -170,10 +185,10 @@ export async function rebuildIndex({ dir = SUITES_DIR, now = new Date() } = {}) 
     totalTasks: entries.length,
     suites,
     tiers: {
-      T0: { name: str(tierNames?.T0?.name) || '极速烟测', taskIds: tiers.T0 },
-      T1: { name: str(tierNames?.T1?.name) || '日常高频回归与防串伤', taskIds: tiers.T1 },
-      T2: { name: str(tierNames?.T2?.name) || '单上游深水区', taskIds: tiers.T2 },
-      T3: { name: str(tierNames?.T3?.name) || '全量权威大考', taskIds: tiers.T3 },
+      T0: { name: str(tierNames?.T0?.name) || '极速烟测（4 题，纯只读 ~3 分钟）', taskIds: t0Ids },
+      T1: { name: str(tierNames?.T1?.name) || '日常高频回归与防串伤（全 T1 精题，纯只读）', taskIds: t1Ids },
+      T2: { name: str(tierNames?.T2?.name) || '新客户端画像与公共层大改压测（T1 + T2）', taskIds: t2Ids },
+      T3: { name: '全量 ' + entries.length + ' 题权威大考', taskIds: t3Ids },
     },
     byClient,
     byUpstream,

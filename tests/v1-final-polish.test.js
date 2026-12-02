@@ -823,3 +823,10 @@ test('item5: a timed-out wait still reports a check that already failed', async 
   assert.equal(out.failedChecks.length, 1);
   assert.match(out.failedStepSummary, /test \(failure\)/);
 });
+
+test('post-v1 live eval: isRepoGrepPathIncluded accepts trailing-slash directory prefixes (src/, docs/eval/)', () => {
+  assert.equal(isRepoGrepPathIncluded('src/clients/gemini/prompts.js', ['src/']), true);
+  assert.equal(isRepoGrepPathIncluded('docs/eval/BADCASES.md', ['docs/eval/']), true);
+  assert.equal(isRepoGrepPathIncluded('tests/foo.test.js', ['src/']), false);
+  assert.equal(isRepoGrepPathIncluded('src/clients/gemini/prompts.js', ['src/**']), true);
+});
