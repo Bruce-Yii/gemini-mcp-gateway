@@ -44,6 +44,8 @@
 
 | 2026-12-02 07:51 | `7dad82deee235fafb50d0f49be55766b61c229f3` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | 收尾构建（PR #63）：尺子校准（client-observed 子调用错误）、BC-024 select 连字符/下划线兼容、BC-023 50s 软超时 EXECUTION_TIMEOUT、蒸馏候选 1 promote + 4 reject 清零 | READY | `deploymentId=dpl_THFVaghgH56ykwLabJfu2dcm2j2N`；healthz `commit=7dad82d…` / `buildHash=ba83d1d4…` / `builtAt=2026-12-01T23:51:43.000Z`；Vercel API 实查 `meta.githubCommitSha=7dad82deee235fafb50d0f49be55766b61c229f3` |
 
+| 2026-12-02 08:58 | `b1b785b2528f5299662e3d93198025c6f73b13c7` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | 封版构建（PR #64）：清除全仓误写的 Linear identifier 枚举（BC-029）+ 按 7dad82d 实测真值清账；含 BC-023 软超时与 BC-024 select 兼容 | READY | `deploymentId=dpl_5aKo1Kt9H6dBmaW7kfNji7EvKiG8`；healthz `commit=b1b785b…` / `buildHash=44309bd9…` / `builtAt=2026-12-02T00:58:48.000Z`；Vercel API 实查 `meta.githubCommitSha=b1b785b2528f5299662e3d93198025c6f73b13c7` |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
