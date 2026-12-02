@@ -46,6 +46,8 @@
 
 | 2026-12-02 08:58 | `b1b785b2528f5299662e3d93198025c6f73b13c7` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | 封版构建（PR #64）：清除全仓误写的 Linear identifier 枚举（BC-029）+ 按 7dad82d 实测真值清账；含 BC-023 软超时与 BC-024 select 兼容 | READY | `deploymentId=dpl_5aKo1Kt9H6dBmaW7kfNji7EvKiG8`；healthz `commit=b1b785b…` / `buildHash=44309bd9…` / `builtAt=2026-12-02T00:58:48.000Z`；Vercel API 实查 `meta.githubCommitSha=b1b785b2528f5299662e3d93198025c6f73b13c7` |
 
+| 2026-12-02 11:53 | `5c01f6cf584444f38eb382643ac42d2b5f2ea943` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | v1.0 收尾构建：含 PR #66（INDEX T0 回归 + repoGrep include 兼容）与 2026-12-02 T0 final active-eval 记录；真实模型闭环因 ANALYZER_MODEL 未授权暂未完成（见 BADCASES/台账备注） | READY | `deploymentId=dpl_E5pYhQwUntkZ1bYC4f8SkrVz9uNH`；healthz `commit=5c01f6c…` / `buildHash=837c5b5f…` / `builtAt=2026-12-02T03:53:16.000Z`；Vercel API 实查 `meta.githubCommitSha=5c01f6cf584444f38eb382643ac42d2b5f2ea943` |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
