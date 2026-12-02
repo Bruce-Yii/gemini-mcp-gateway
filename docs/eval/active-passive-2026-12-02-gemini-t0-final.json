@@ -1,0 +1,79 @@
+{
+  "schema": "active-passive-comparison.v1",
+  "activeEvalId": "ae_20261202_225dd60b",
+  "generatedAt": "2026-12-02T04:08:14.351Z",
+  "closureStatus": "CLOSED",
+  "closureStatusReason": null,
+  "llmExecuted": true,
+  "analyzerRun": {
+    "llmExecuted": true,
+    "model": "dsh-subagent",
+    "skippedReason": null,
+    "executedAt": "2026-12-02T04:15:00.000Z"
+  },
+  "match": "likely",
+  "reasons": [
+    "window+platform+build align; no requestId with a verified in-window timestamp"
+  ],
+  "checks": {
+    "build": "match",
+    "platform": "match",
+    "window": "match",
+    "requestIds": "unknown"
+  },
+  "requestIds": {
+    "status": "unknown",
+    "matched": [],
+    "verified": [],
+    "unverified": [],
+    "missing": []
+  },
+  "coverage": [
+    {
+      "kind": "finding",
+      "subject": "F-t0final-index-t0-regression",
+      "title": "INDEX.json T0 taskIds emptied and T2/T3 written as exclusive groups",
+      "observability": "active-only",
+      "expected": "active-only-not-passively-observable",
+      "covered": null,
+      "passiveStatus": "active-only",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "active-only-not-passively-observable"
+    },
+    {
+      "kind": "finding",
+      "subject": "F-t0final-repogrep-include-prefix",
+      "title": "repoGrep include([\"src/\"]) returns zero hits while exclude accepts dir prefixes",
+      "observability": "active-only",
+      "expected": "active-only-not-passively-observable",
+      "covered": null,
+      "passiveStatus": "active-only",
+      "passiveIssueId": null,
+      "matchedKeyword": null,
+      "matchedKeywords": [],
+      "reason": "active-only-not-passively-observable"
+    }
+  ],
+  "missed": [],
+  "findings": {
+    "total": 2,
+    "detected": 0,
+    "missed": 0,
+    "activeOnly": 2
+  },
+  "passive": {
+    "dataStatus": "HAS_DATA",
+    "requests": 3,
+    "platforms": [
+      "gemini"
+    ],
+    "buildCommits": [
+      "b1b785b2528f5299662e3d93198025c6f73b13c7"
+    ],
+    "serviceSnapshots": 0,
+    "connectFailures": 0,
+    "issues": 3
+  }
+}
