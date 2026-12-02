@@ -34,7 +34,7 @@ const EXECUTE_COMPACT = 'Run JavaScript calling upstream tools via codemode.<too
  * self-contained line each. Deliberately duplicated per platform (Claude
  * wording lives ONLY here; no prompt is imported across platforms).
  */
-const PARAM_GOTCHAS = ' Param gotchas: Linear list_issues `fields` accepts only id, identifier, title, status, team, url, updatedAt (any other value is a parameter error). Notion list-recent-pages / list-private-pages return only {title,url} with NO standalone id — extract the trailing 32-hex id from the url before fetching the page/backlinks/comments.';
+const PARAM_GOTCHAS = ' Param gotchas: Linear list_issues `fields` accepts only id, title, status, team, url, updatedAt (any other value is a parameter error). Notion list-recent-pages / list-private-pages return only {title,url} with NO standalone id — extract the trailing 32-hex id from the url before fetching the page/backlinks/comments.';
 
 /** Assemble the full execute guidance chain in its historical order. */
 function executeGuidance(context) {

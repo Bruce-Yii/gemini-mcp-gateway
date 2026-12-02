@@ -133,7 +133,7 @@ test('BC-021: search_code incomplete note points at repoGrep without mutating th
 test('BC-022: Linear fields and Notion 32-hex guidance exist on every profile', () => {
   for (const [platform, prompts] of PROFILES) {
     const text = `${describe(prompts, 'execute')}\n${describe(prompts, 'execute_read')}\n${describe(prompts, 'search')}`;
-    assert.match(text, /identifier/, `${platform} must list the legal Linear fields`);
+    assert.match(text, /id, title, status, team, url, updatedAt/, `${platform} must list the legal Linear fields`);
     assert.match(text, /32[- ]?(hex|字符|位)/i, `${platform} must explain the Notion 32-hex id`);
   }
 });

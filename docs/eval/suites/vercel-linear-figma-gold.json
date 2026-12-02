@@ -305,7 +305,7 @@
         "maxExecuteCalls": 0
       },
       "coverageThreshold": 0.8,
-      "userPrompt": "请对 Linear Issue 列表执行一次精简字段分页拉取：第 1 页取 `limit=5`（仅取 id/identifier/title/status/updatedAt），若 `hasNextPage` 为 true 则使用返回的 `cursor` 拉取第 2 页 `limit=5`；在沙箱内校验两页是否有重复 ID，输出总去重条数、两页各自条数及最终 `hasNextPage` 布尔值。",
+      "userPrompt": "请对 Linear Issue 列表执行一次精简字段分页拉取：第 1 页取 `limit=5`（仅取 id/title/status/team/url/updatedAt），若 `hasNextPage` 为 true 则使用返回的 `cursor` 拉取第 2 页 `limit=5`；在沙箱内校验两页是否有重复 ID，输出总去重条数、两页各自条数及最终 `hasNextPage` 布尔值。",
       "verifiableClaims": [
         "正确消费第 1 页返回的 cursor 拉取第 2 页（或在第 1 页不足 5 条时诚实说明 hasNextPage=false）",
         "明确报告两页各自条数、去重后总数与重复数为 0",
