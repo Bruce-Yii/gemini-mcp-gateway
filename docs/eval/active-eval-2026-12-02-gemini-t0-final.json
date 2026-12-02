@@ -1,0 +1,103 @@
+{
+  "schema": "active-eval.v1",
+  "activeEvalId": "ae_20261202_225dd60b",
+  "recordedAt": "2026-12-02T03:38:27.345Z",
+  "platform": "gemini",
+  "buildCommit": "b1b785b",
+  "window": {
+    "from": "2026-12-02T02:49:45.000Z",
+    "to": "2026-12-02T02:50:21.000Z"
+  },
+  "anchors": {
+    "repos": [
+      "Bruce-Yii/gemini-mcp-gateway"
+    ],
+    "prs": [
+      66
+    ],
+    "issues": [
+      65
+    ],
+    "branches": [
+      "main"
+    ],
+    "files": [
+      "docs/eval/suites/INDEX.json",
+      "scripts/promote-eval-candidate.mjs",
+      "src/execution/github-helpers.js",
+      "docs/eval/BADCASES.md"
+    ],
+    "startAction": "T0 实测开始（云端总控，生产 b1b785b，gemini，只读）",
+    "endAction": "T0 实测结束：execute_read=2、execute=0、11.3s、Claim 15.5/17"
+  },
+  "prompt": "# 云端总控 · 2026-12-02 真实只读 T0 主动评测（生产 b1b785b）\n\n> 说明：本节为云端总控下发给开发窗口的实测摘要（未包含客户端逐字报告全文，原文未随任务提供）。\n> 逐字原文缺失已在 active-eval 的 `source` 字段中标注；本记录不冒充逐字报告。\n\n## 实测范围\n\n- 窗口：`2026-12-02T02:49:45Z` — `2026-12-02T02:50:21Z`\n- `clientPlatform=gemini`\n- 生产构建：`b1b785b`\n- 全程只读：`execute_read=2`，`execute=0`\n- 总耗时 11.3s\n- Claim 15.5/17 = 91.18%\n\n## 本轮已验证通过\n\n- **BC-029**：Linear 合法枚举 `id,title,status,team,url,updatedAt` 0 报错；Notion 从 URL 提取 32 位 ID 查反链 0 报错。\n- **UA-ATL-01**：Notion 教育版 Plus 场景 100% PASS。\n\n## 本轮抓出并已修复（PR #66 / `ffa9b57e`，关闭 Issue #65）\n\n1. **P1 · `INDEX.json` `T0` 清空回归**：转正 `AC-ADV-09` 后 `tiers.T0.taskIds` 被清空为 `[]`，且 `T2/T3` 写成互斥分组、`byUpstream` 漏读单数 `task.upstream`。\n2. **P2 · `codemode.repoGrep` `include` 目录前缀假阴性**：`include: [\"src/\"]` 返回 0 命中，必须写 `src/**`，与 `exclude` 语义不对称。\n\n## 附注观察（已有设计边界，非缺陷）\n\n- `vercel__list_deployments` 需调用 `codemode.normalizeList()` 扁平化（`unwrap()` 保持向后兼容原结构）。\n- `github_actions_get_job_logs` 遇单行 10KB+ `AssertionError` 快照易触发输出截断（已记备忘）。\n",
+  "expected": {
+    "outcome": "T0 只读实测：Claim 15.5/17 = 91.18%，BC-029 与 UA-ATL-01 通过；抓出 INDEX.json T0 清空回归与 repoGrep include 假阴性",
+    "tools": [
+      "search",
+      "execute_read",
+      "codemode.repoGrep"
+    ],
+    "checks": [
+      "Linear list_issues 合法枚举 0 报错",
+      "Notion URL 32 位 ID 查反链 0 报错",
+      "UA-ATL-01 教育版 Plus 100% PASS",
+      "INDEX.json T0 分组回归已由 PR #66 修复",
+      "repoGrep include 目录前缀兼容已由 PR #66 修复"
+    ]
+  },
+  "observed": {
+    "tools": [
+      "search",
+      "execute_read",
+      "codemode.repoGrep"
+    ],
+    "results": [
+      "execute_read=2、execute=0、总耗时 11.3s",
+      "Claim 15.5/17 = 91.18%",
+      "BC-029 线上实测通过（Linear 枚举 + Notion 32-hex ID 均 0 报错）",
+      "UA-ATL-01 Notion 教育版 Plus 100% PASS"
+    ],
+    "errors": [
+      "INDEX.json tiers.T0.taskIds 被清空为 []（T2/T3 互斥、byUpstream 漏单数 upstream）",
+      "codemode.repoGrep include:[\"src/\"] 返回 0 命中（目录前缀假阴性）",
+      "github_actions_get_job_logs 单行 10KB+ 易触发输出截断（观察项，未修）"
+    ],
+    "requestIds": [
+      "unknown"
+    ],
+    "captureVerified": false,
+    "services": [],
+    "connectFailures": [],
+    "findings": [
+      {
+        "id": "F-t0final-index-t0-regression",
+        "title": "INDEX.json T0 taskIds emptied and T2/T3 written as exclusive groups",
+        "keywords": [
+          "tiers.T0",
+          "taskIds",
+          "byUpstream",
+          "task.upstream"
+        ],
+        "observability": "active-only"
+      },
+      {
+        "id": "F-t0final-repogrep-include-prefix",
+        "title": "repoGrep include([\"src/\"]) returns zero hits while exclude accepts dir prefixes",
+        "keywords": [
+          "repoGrep",
+          "include",
+          "src/**",
+          "isRepoGrepPathIncluded"
+        ],
+        "observability": "active-only"
+      }
+    ]
+  },
+  "source": {
+    "window": "云端总控 2026-12-02 真实只读 T0（生产 b1b785b）；任务仅下发摘要，未提供客户端逐字报告全文",
+    "messageAt": "2026-12-02T03:30:00.000Z",
+    "rawTextSha256": "3f8f467085875e0d5a69a600e7c7d47fe59b2f781e2ee1bbbbf88affebd3893d",
+    "rawBytes": 1481
+  }
+}

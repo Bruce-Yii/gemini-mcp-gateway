@@ -1,0 +1,28 @@
+# 云端总控 · 2026-12-02 真实只读 T0 主动评测（生产 b1b785b）
+
+> 说明：本节为云端总控下发给开发窗口的实测摘要（未包含客户端逐字报告全文，原文未随任务提供）。
+> 逐字原文缺失已在 active-eval 的 `source` 字段中标注；本记录不冒充逐字报告。
+
+## 实测范围
+
+- 窗口：`2026-12-02T02:49:45Z` — `2026-12-02T02:50:21Z`
+- `clientPlatform=gemini`
+- 生产构建：`b1b785b`
+- 全程只读：`execute_read=2`，`execute=0`
+- 总耗时 11.3s
+- Claim 15.5/17 = 91.18%
+
+## 本轮已验证通过
+
+- **BC-029**：Linear 合法枚举 `id,title,status,team,url,updatedAt` 0 报错；Notion 从 URL 提取 32 位 ID 查反链 0 报错。
+- **UA-ATL-01**：Notion 教育版 Plus 场景 100% PASS。
+
+## 本轮抓出并已修复（PR #66 / `ffa9b57e`，关闭 Issue #65）
+
+1. **P1 · `INDEX.json` `T0` 清空回归**：转正 `AC-ADV-09` 后 `tiers.T0.taskIds` 被清空为 `[]`，且 `T2/T3` 写成互斥分组、`byUpstream` 漏读单数 `task.upstream`。
+2. **P2 · `codemode.repoGrep` `include` 目录前缀假阴性**：`include: ["src/"]` 返回 0 命中，必须写 `src/**`，与 `exclude` 语义不对称。
+
+## 附注观察（已有设计边界，非缺陷）
+
+- `vercel__list_deployments` 需调用 `codemode.normalizeList()` 扁平化（`unwrap()` 保持向后兼容原结构）。
+- `github_actions_get_job_logs` 遇单行 10KB+ `AssertionError` 快照易触发输出截断（已记备忘）。
