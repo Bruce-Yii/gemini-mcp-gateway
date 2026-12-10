@@ -314,6 +314,36 @@ function isClaudeClientRegistration(params, redirects) {
     str(params.token_endpoint_auth_method) === 'private_key_jwt';
 }
 
+/** True when the URI is a Google connector relay (and not a ChatGPT/Claude one). */
+export function isGeminiRedirectUri(value) {
+  if (!isAllowedRedirectUri(value)) return false;
+  if (isChatgptRedirectUri(value)) return false;
+  if (isClaudeRedirectUri(value)) return false;
+  return true;
+}
+
+/**
+ * Gemini's DCR path, mirroring ChatGPT/Claude: every redirect must be a Google
+ * relay callback, and the declared metadata must identify a Google/Gemini
+ * client. Arbitrary hosts stay rejected; the pre-registered ALLOWED_CLIENT_ID
+ * path is untouched.
+ *
+ * Why this exists: Gemini's connector always attempts DCR on first connect.
+ * Without this carve-out the request dies at /oauth/register with 403
+ * "dynamic client registration is disabled", which the client surfaces to the
+ * user as a bare "not-found" — the exact symptom reported on 2026-12-10.
+ */
+function isGeminiClientRegistration(params, redirects) {
+  if (redirects.length === 0 || !redirects.every(isGeminiRedirectUri)) return false;
+  const name = str(params.client_name).toLowerCase();
+  const metadataUrl = str(params.client_uri).toLowerCase();
+  if (name.includes('gemini') || name.includes('google')) return true;
+  if (metadataUrl.includes('google.com') || metadataUrl.includes('gemini.google')) return true;
+  // Google's connector is a public client; a confidential client here would be
+  // an unrelated integration trying to ride the same carve-out.
+  return str(params.token_endpoint_auth_method) === 'none';
+}
+
 function consentPage({ clientName, clientId, redirectUri, state, codeChallenge, scope, resource, requirePassphrase = false, error = '' }) {
   const fields = [
     '<!doctype html>',
@@ -403,11 +433,17 @@ export function createOAuthHandlers(store, options = {}) {
   const ALLOW_DCR_FOR_CLAUDE = options.allowDcrForClaude ?? ['1', 'true', 'yes'].includes(
     String(process.env.ALLOW_DCR_FOR_CLAUDE ?? '').toLowerCase(),
   );
+  // Same explicit opt-in discipline for Gemini's connector. Production stays
+  // LOCKED unless ALLOW_DCR_FOR_GEMINI=1; the pre-registered client path is
+  // unaffected either way.
+  const ALLOW_DCR_FOR_GEMINI = options.allowDcrForGemini ?? ['1', 'true', 'yes'].includes(
+    String(process.env.ALLOW_DCR_FOR_GEMINI ?? '').toLowerCase(),
+  );
   // Inbound approval gate: when set, the consent page requires this passphrase
   // before any authorization code is issued. Empty keeps the legacy behaviour
   // (needed for existing Gemini-only tests and deployments without DCR).
   const APPROVE_PASSPHRASE = options.approvePassphrase ?? process.env.OAUTH_APPROVE_PASSPHRASE ?? '';
-  if (!APPROVE_PASSPHRASE && (ALLOW_DCR_FOR_CHATGPT || ALLOW_DCR_FOR_CLAUDE)) {
+  if (!APPROVE_PASSPHRASE && (ALLOW_DCR_FOR_CHATGPT || ALLOW_DCR_FOR_CLAUDE || ALLOW_DCR_FOR_GEMINI)) {
     // One line, no secret: a known URL alone is enough to self-approve.
     console.warn('[oauth] warning: DCR is enabled without OAUTH_APPROVE_PASSPHRASE; anyone with the consent URL can approve');
   }
@@ -433,6 +469,13 @@ export function createOAuthHandlers(store, options = {}) {
     if (!LOCKED || !ALLOW_DCR_FOR_CLAUDE || !clientId) return false;
     const client = await store.getClient(str(clientId));
     return client?.claudeDcr === true;
+  }
+
+  /** A DCR-registered Gemini public client, only when explicitly enabled. */
+  async function isGeminiDcrClient(clientId) {
+    if (!LOCKED || !ALLOW_DCR_FOR_GEMINI || !clientId) return false;
+    const client = await store.getClient(str(clientId));
+    return client?.geminiDcr === true;
   }
 
   async function metadata(req, res) {
@@ -479,7 +522,11 @@ export function createOAuthHandlers(store, options = {}) {
     const redirects = normalizeRedirects(params);
     const chatgptDcr = isChatgptClientRegistration(params, redirects);
     const claudeDcr = isClaudeClientRegistration(params, redirects);
-    if (LOCKED && !(ALLOW_DCR_FOR_CHATGPT && chatgptDcr) && !(ALLOW_DCR_FOR_CLAUDE && claudeDcr)) {
+    const geminiDcr = isGeminiClientRegistration(params, redirects);
+    if (LOCKED
+      && !(ALLOW_DCR_FOR_CHATGPT && chatgptDcr)
+      && !(ALLOW_DCR_FOR_CLAUDE && claudeDcr)
+      && !(ALLOW_DCR_FOR_GEMINI && geminiDcr)) {
       return oauthError(res, 403, 'invalid_request', 'dynamic client registration is disabled');
     }
     if (redirects.length === 0) {
@@ -510,21 +557,25 @@ export function createOAuthHandlers(store, options = {}) {
     // Deterministic client id: same redirect set always maps to the same client.
     const canonical = [...redirects].sort().join('\n');
     const clientId = `gmc_${createHash('sha256').update(canonical).digest('hex').slice(0, 32)}`;
-    const publicClient = chatgptDcr || claudeDcr;
+    const publicClient = chatgptDcr || claudeDcr || geminiDcr;
     const authMethod = str(params.token_endpoint_auth_method) ||
       (publicClient ? 'none' : 'client_secret_post');
     const providedSecret = str(params.client_secret);
     const record = {
       clientId,
-      clientName: str(params.client_name) || (chatgptDcr ? 'ChatGPT' : claudeDcr ? 'Claude' : 'Google'),
+      clientName: str(params.client_name) || (chatgptDcr ? 'ChatGPT' : claudeDcr ? 'Claude' : 'Gemini'),
       redirectUris: redirects,
       responseTypes: [...RESPONSE_TYPES],
       grantTypes: [...GRANT_TYPES],
       tokenEndpointAuthMethod: authMethod,
       chatgptDcr,
       claudeDcr,
+      geminiDcr,
       // Platform isolation: never reuse/overwrite the Gemini locked client.
       platform: chatgptDcr ? 'chatgpt' : claudeDcr ? 'claude' : 'gemini',
+      // A Gemini DCR client is still a Gemini-platform client; the flag only
+      // records HOW it registered so token/authorize can trust it under LOCKED.
+      ...(geminiDcr ? { geminiDcr: true } : {}),
       createdAt: Date.now(),
     };
     if (providedSecret) record.client_secret = providedSecret;
@@ -593,6 +644,7 @@ export function createOAuthHandlers(store, options = {}) {
     let client = await store.getClient(clientId);
     const chatgptClient = client?.platform === 'chatgpt' || Boolean(await isChatgptDcrClient(clientId));
     const claudeClient = client?.platform === 'claude' || Boolean(await isClaudeDcrClient(clientId));
+    const geminiDcrClient = Boolean(await isGeminiDcrClient(clientId));
     if (LOCKED && clientAllowed(clientId)) {
       // Gemini's locked client is Google-relay-only: connector callbacks must
       // never be attached to it, even when the global allowlist includes them.
@@ -608,7 +660,7 @@ export function createOAuthHandlers(store, options = {}) {
     if (!client) {
       return oauthError(res, 400, 'invalid_client', 'unknown client_id');
     }
-    if (!clientAllowed(clientId) && !chatgptClient && !claudeClient) {
+    if (!clientAllowed(clientId) && !chatgptClient && !claudeClient && !geminiDcrClient) {
       return oauthError(res, 401, 'invalid_client', 'client not allowed');
     }
     // Shared check for every platform: no arbitrary host, and the exact URI must
@@ -839,6 +891,7 @@ export function createOAuthHandlers(store, options = {}) {
       return oauthError(res, 400, 'invalid_grant', 'refresh_token expired');
     }
     const clientId = str(params.client_id);
+    const geminiDcrRefresh = await isGeminiDcrClient(clientId);
     const chatgptRefresh = (await isChatgptDcrClient(clientId)) ||
       (LOCKED && clientId && clientId === ALLOWED_CLIENT_ID && str(record.platform) === 'chatgpt');
     const claudeRefresh = (await isClaudeDcrClient(clientId)) ||
