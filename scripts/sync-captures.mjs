@@ -149,7 +149,7 @@ export async function syncCaptures({
       schema: SYNC_SCHEMA,
       dir,
       retainMinutes,
-      days: dayPrefixes(retainMinutes, now),
+      days: listedDays,
       presentKeys: present.length,
       seenKeysBefore: seen.length,
       newKeys: newKeys.length,
@@ -169,10 +169,23 @@ export async function syncCaptures({
   for (let offset = 0; offset < newKeys.length; offset += CONCURRENCY) {
     const batch = newKeys.slice(offset, offset + CONCURRENCY);
     const rows = await Promise.all(batch.map((key) => readEnvelope(key)));
-    fetched.push(...rows);
+    // A key may hold one envelope or an array of them; flatten so no envelope is
+    // collapsed into a single array-shaped row.
+    for (const row of rows) {
+      if (Array.isArray(row)) fetched.push(...row);
+      else if (row) fetched.push(row);
+    }
   }
 
-  const cutoff = now.getTime() - retainMinutes * 60 * 1000;
+  // Align pruning with the day prefixes we LIST, not with a rolling cutoff:
+  // a listed key whose envelope was pruned can never be re-fetched (the
+  // manifest already claims it), which is silent data loss.
+  const listedDays = dayPrefixes(retainMinutes, now);
+  const cutoff = Date.UTC(
+    Number(listedDays[0].slice(0, 4)),
+    Number(listedDays[0].slice(5, 7)) - 1,
+    Number(listedDays[0].slice(8, 10)),
+  );
   const byId = new Map();
   for (const envelope of [...previousEnvelopes, ...fetched]) {
     const ts = tsOf(envelope);
@@ -186,7 +199,7 @@ export async function syncCaptures({
     schema: SYNC_SCHEMA,
     dir,
     retainMinutes,
-    days: dayPrefixes(retainMinutes, now),
+    days: listedDays,
     presentKeys: present.length,
     seenKeysBefore: seen.length,
     newKeys: newKeys.length,

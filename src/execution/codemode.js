@@ -146,8 +146,8 @@ const GH_TOOL_USAGE = {
 // one read that reliably blows the execute output budget — ~10 issues with full
 // descriptions ≈ 26.8KB, past the truncation cap. The upstream schema is NOT
 // changed; this hint only tells the caller to narrow the default request.
-const LINEAR_TOOL_USAGE = {
-  list_issues: 'Linear list_issues is verbose by default: pass a small `limit` (e.g. 10–20; max 250) and a minimal `fields` array such as ["id","title","status","url"], adding "description" only for the issues you actually need. Legal `fields` values are ONLY: id, identifier, title, status, team, url, updatedAt — any other value is a parameter error. A default 10-issue page can exceed the ~26.8KB execute output cap and be truncated. Page with `cursor` while hasNextPage is true.',
+export const LINEAR_TOOL_USAGE = {
+  list_issues: 'Linear list_issues is verbose by default: pass a small `limit` (e.g. 10–20; max 250) and a minimal `fields` array such as ["id","title","status","url"], adding "description" only for the issues you actually need. Legal `fields` values are ONLY: id, identifier, title, status, team, url, updatedAt — any other value is a parameter error. Legal `state` values are ONLY: open, closed — "all" is NOT accepted (omit `state` entirely to get both). A default 10-issue page can exceed the ~26.8KB execute output cap and be truncated. Page with `cursor` while hasNextPage is true.',
 };
 
 // A/B final polish (2026-11-25 B-group): Notion's list tools return only
