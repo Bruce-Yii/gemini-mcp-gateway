@@ -462,8 +462,11 @@ export function classifyError(envelope) {
   return 'unknown';
 }
 
-/** A wire marker is only trusted near the end of the payload (a cut tail). */
-const TRUNCATION_TAIL_CHARS = 256;
+/**
+ * Markers are matched anywhere in the body (a nested cut leaves them mid-body).
+ * Kept as a named constant so callers/tests can still import the pattern.
+ */
+const TRUNCATION_TAIL_CHARS = 256; // retained for backward-compatible imports only
 /** Fixed in-band markers only: `--- TRUNCATED ---` / `…[truncated]` / `…[truncated N]`. */
 const TRUNCATION_TAIL_MARKER = /--- TRUNCATED ---|…\s*\[truncated/i;
 
@@ -489,8 +492,11 @@ export function isTruncated(envelope) {
   if (truncation !== null && typeof truncation === 'object' && !Array.isArray(truncation)) return true;
   const raw = String(response?.raw ?? '');
   if (!raw) return false;
-  const tail = raw.length > TRUNCATION_TAIL_CHARS ? raw.slice(-TRUNCATION_TAIL_CHARS) : raw;
-  return TRUNCATION_TAIL_MARKER.test(tail);
+  // Scan the WHOLE body: the gateway can truncate a nested field, which leaves
+  // the marker mid-body while sibling fields continue after it. The markers are
+  // fixed narrow strings, so a body that merely mentions truncation still does
+  // not match (the false-positive guard is the marker text, not the position).
+  return TRUNCATION_TAIL_MARKER.test(raw);
 }
 
 /**
