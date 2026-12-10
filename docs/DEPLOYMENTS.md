@@ -48,6 +48,8 @@
 
 | 2026-12-02 11:53 | `5c01f6cf584444f38eb382643ac42d2b5f2ea943` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | v1.0 收尾构建：含 PR #66（INDEX T0 回归 + repoGrep include 兼容）与 2026-12-02 T0 final active-eval 记录；真实模型闭环因 ANALYZER_MODEL 未授权暂未完成（见 BADCASES/台账备注） | READY | `deploymentId=dpl_E5pYhQwUntkZ1bYC4f8SkrVz9uNH`；healthz `commit=5c01f6c…` / `buildHash=837c5b5f…` / `builtAt=2026-12-02T03:53:16.000Z`；Vercel API 实查 `meta.githubCommitSha=5c01f6cf584444f38eb382643ac42d2b5f2ea943` |
 
+| 2026-12-10 17:56 | `57addf1ca39c3376eac9d78402e786b03aeb7e8a` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #67（`unwrap()` 返回纯正文，不再混入 download notice）+ PR #68（`ALLOW_DCR_FOR_GEMINI` carve-out，修 Gemini 连接器 not-found）；已加生产 env `ALLOW_DCR_FOR_GEMINI=1` | READY | `deploymentId=dpl_5iy5EqsSrxXqXjQnBaSbUD1w81Wt`；healthz `commit=57addf1…` / `buildHash=b0955f69…`；线上实测 `POST /oauth/register` 返回 200 + client_id（此前 403） |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
