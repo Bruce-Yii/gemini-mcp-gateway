@@ -426,14 +426,18 @@ test('isTruncated: payload text is never a flag, including {"truncated": false}'
   assert.equal(isTruncated({ response: { raw: 'truncated:' } }), false, 'the old broad truncated: regex is gone');
 });
 
-test('isTruncated: wire markers count only inside the trailing 256 chars', () => {
+test('isTruncated: fixed wire markers count anywhere in the body (nested cuts sit mid-body)', () => {
   assert.equal(isTruncated({ response: { raw: '{"result":"… tail --- TRUNCATED ---"}' } }), true);
   assert.equal(isTruncated({ response: { raw: 'value …[truncated]' } }), true);
   assert.equal(isTruncated({ response: { raw: 'value …[truncated 12]' } }), true);
   assert.equal(isTruncated({ response: { raw: `${'x'.repeat(400)}--- TRUNCATED ---` } }), true, 'marker at the tail after a long payload');
-  assert.equal(isTruncated({ response: { raw: `--- TRUNCATED ---${'x'.repeat(300)}` } }), false, 'a marker far from the tail does not prove a cut');
+  // 2026-12-10: the tail-only rule under-counted real truncations. The gateway
+  // truncates NESTED values, leaving the marker mid-body while sibling fields
+  // continue after it. Measured on the 12-03..12-10 window: 21 envelopes carry
+  // the marker, the tail-only scan found just 15.
+  assert.equal(isTruncated({ response: { raw: `--- TRUNCATED ---${'x'.repeat(300)}` } }), true, 'a nested cut leaves the marker mid-body');
   assert.equal(isTruncated({ response: { raw: `prefix ${'x'.repeat(400)} …[truncated]` } }), true);
-  assert.equal(isTruncated({ response: { raw: `…[truncated] ${'x'.repeat(300)}` } }), false);
+  assert.equal(isTruncated({ response: { raw: `…[truncated] ${'x'.repeat(300)}` } }), true);
   // Old envelopes that only carried a marker in `response.error` are no longer
   // re-classified: only the response body tail is trusted.
   assert.equal(isTruncated({ response: { error: '--- TRUNCATED ---' } }), false);
