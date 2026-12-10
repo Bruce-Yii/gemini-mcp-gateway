@@ -178,7 +178,7 @@ function stripDownloadNotice(text) {
  * A download notice is metadata, never text. This helper is the single place
  * that decides what counts as a notice so no call site can reintroduce it.
  */
-function pureFileText(value) {
+export function pureFileText(value) {
   if (Array.isArray(value)) {
     // A content array may hide the notice in one of its text blocks. Collect
     // its metadata while folding the array into the pure body.
