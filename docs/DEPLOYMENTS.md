@@ -52,6 +52,8 @@
 
 | 2026-12-10 18:20 | `59bc12c60e84e73eb527e58ff6a0c87812ef74ec` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #69：`sync-captures` 停止静默丢数据（manifest/retain 边界对齐 + 数组 envelope 展平）、Linear `list_issues` 补 `state` 合法值（open/closed） | READY | `deploymentId=dpl_GgmeCZMsK8HcYKvcG5feSK9vyGn4`；healthz `commit=59bc12c…` / `buildHash=556fd3b5…`；5 上游仍全部挂载 |
 
+| 2026-12-10 20:10 | `3f824da8dfa61fd7dbbedea0a5e0c5d365caa0e5` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #70：截断标记全量扫描（嵌套截断落在 body 中部，此前 8 天窗口少算 6/21 条） | READY | `deploymentId=dpl_BdYAe3d5wGPDUqUuRtdxVnMuAJ7Z`；healthz `commit=3f824da…` / `buildHash=556fd3b5…`；5 上游全部挂载 |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
