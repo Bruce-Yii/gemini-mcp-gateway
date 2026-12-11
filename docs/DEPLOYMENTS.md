@@ -58,6 +58,8 @@
 
 | 2026-12-11 20:40 | `a7d259b61383a0abb9ab4d7817c54c6a24c7cd3f` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #72：免费模型失败原因写入 `analyzerRun.errorMessage`（capture-daily 连挂 4 次但 artifact 只有 `http_error` 分类，查不出原因） | READY | `deploymentId=dpl_Eqv7fkWzzARNYZzNmQECzMXR5SLX`；healthz `commit=a7d259b…`；5 上游全部挂载；成功路径仍保持历史四字段形状 |
 
+| 2026-12-11 21:50 | `2ef473824d9384750d7fbe6da467c3f25a898e81` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #74：停用 `capture-daily` 的 cron 定时触发（保留手动 dispatch），移除已退役的 `hy4-flash-free` 内置默认模型（缺配置时 `not_configured` + 退出码 1，不发请求、不假绿） | READY | `deploymentId=dpl_GDJjVtNthvCqdqNe1dyuJLu7B2B6`；healthz `commit=2ef4738…`；5 上游全部挂载；lead 9 项独立检查全过 |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
