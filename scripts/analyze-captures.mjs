@@ -853,7 +853,10 @@ export async function callAnalyzer(input, options = {}) {
   try {
     return await attempt();
   } catch (error) {
-    if (!(error instanceof AnalyzerCallError) || error.code !== 'parse_failed') throw error;
+    // `AnalyzerCallError` carries its stable code on `.reason`; reading `.code`
+    // here used to be always `undefined`, which silently disabled this repair
+    // retry for every truncated / non-JSON response.
+    if (!(error instanceof AnalyzerCallError) || error.reason !== 'parse_failed') throw error;
     return attempt({ extraMessages: [{ role: 'user', content: REPAIR }], maxTokens: 4000 });
   }
 }
@@ -1036,7 +1039,13 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   };
   const baseUrl = typeof env?.ANALYZER_BASE_URL === 'string' ? env.ANALYZER_BASE_URL.trim() : '';
   const apiKey = typeof env?.ANALYZER_API_KEY === 'string' ? env.ANALYZER_API_KEY.trim() : '';
-  const model = (typeof env?.ANALYZER_MODEL === 'string' && env.ANALYZER_MODEL.trim()) || 'hy4-flash-free';
+  // `--model` is a diagnosis override: it lets a dispatch run prove which model
+  // id the configured endpoint actually accepts without editing repository
+  // secrets. Precedence: explicit flag > ANALYZER_MODEL > built-in default.
+  const modelOverride = typeof arg('--model') === 'string' ? arg('--model').trim() : '';
+  const model = modelOverride
+    || (typeof env?.ANALYZER_MODEL === 'string' && env.ANALYZER_MODEL.trim())
+    || 'hy4-flash-free';
 
   if (dryRun) {
     const analyzerRun = buildAnalyzerRun({ skippedReason: 'dry_run', executedAt: stamp() });
