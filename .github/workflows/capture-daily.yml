@@ -55,6 +55,11 @@ on:
         required: false
         default: ''
         type: string
+      analyzer_model:
+        description: 'Diagnosis override for ANALYZER_MODEL (proves which model id the endpoint accepts; empty = use the secret)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -134,6 +139,13 @@ jobs:
           fi
           if [ -n "$CMT" ]; then
             ARGS+=(--commit "$CMT")
+          fi
+          # Diagnosis override: proves which model id the configured endpoint
+          # accepts without editing repository secrets.
+          MODEL_OVERRIDE="${{ github.event.inputs.analyzer_model }}"
+          if [ -n "$MODEL_OVERRIDE" ]; then
+            ARGS+=(--model "$MODEL_OVERRIDE")
+            echo "::notice::ANALYZER_MODEL overridden for this run via analyzer_model input"
           fi
           node scripts/analyze-captures.mjs "${ARGS[@]}"
       - name: Distill R2 candidates (local JSON only, 0 R2 GET)
