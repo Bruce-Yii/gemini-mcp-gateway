@@ -54,6 +54,8 @@
 
 | 2026-12-10 20:10 | `3f824da8dfa61fd7dbbedea0a5e0c5d365caa0e5` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #70：截断标记全量扫描（嵌套截断落在 body 中部，此前 8 天窗口少算 6/21 条） | READY | `deploymentId=dpl_BdYAe3d5wGPDUqUuRtdxVnMuAJ7Z`；healthz `commit=3f824da…` / `buildHash=556fd3b5…`；5 上游全部挂载 |
 
+| 2026-12-11 19:00 | `2e56a9f68fde6ea8268ce44c75baf48cf31cc05c` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #71：压缩工具描述，`tools/list` 23,072 -> 18,053 字节（修复部分 Gemini 节点在 tools/list 后不挂载工具、返回 not-found） | READY | `deploymentId=dpl_2DRAPkN32gpfX4Gb3sXymgNkuCcN`；healthz `commit=2e56a9f…`；32 个 codemode helper 全部保留；三端描述同步压缩 |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
