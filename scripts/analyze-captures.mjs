@@ -793,9 +793,23 @@ export class AnalyzerCallError extends Error {
 
 export async function callAnalyzer(input, options = {}) {
   const base = options.baseUrl ?? process.env.ANALYZER_BASE_URL ?? '';
-  const model = options.model ?? process.env.ANALYZER_MODEL ?? 'hy4-flash-free';
+  // No built-in model default on purpose (2026-12-11). The previous hard-coded
+  // `hy4-flash-free` silently sent a retired model id to the endpoint (HTTP 400)
+  // and, worse, made a missing configuration look configured. Callers must name
+  // the model explicitly (options.model / ANALYZER_MODEL); `main()` refuses to
+  // run at all when none is given, so an unconfigured run can never be mistaken
+  // for a real one.
+  const model = options.model ?? process.env.ANALYZER_MODEL ?? '';
   const apiKey = options.apiKey ?? process.env.ANALYZER_API_KEY ?? '';
   const fetchImpl = options.fetchImpl ?? fetch;
+
+  // A model-less request is a configuration error, not a request to "try
+  // whatever the endpoint defaults to": that is exactly how a silent,
+  // unverifiable run used to look like a real one.
+  const modelName = typeof model === 'string' ? model.trim() : '';
+  if (!modelName) {
+    throw new AnalyzerCallError('not_configured', 'no analyzer model configured: pass model / set ANALYZER_MODEL');
+  }
 
   // The free model occasionally returns truncated / non-JSON output (usually when
   // it over-produces issues). One compact retry turns that flake into a usable
@@ -817,7 +831,7 @@ export async function callAnalyzer(input, options = {}) {
           'x-opencode-session': randomUUID(),
         },
         body: JSON.stringify({
-          model,
+          model: modelName,
           temperature: 0,
           max_tokens: maxTokens,
           reasoning_effort: 'none',
@@ -1041,11 +1055,15 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   const apiKey = typeof env?.ANALYZER_API_KEY === 'string' ? env.ANALYZER_API_KEY.trim() : '';
   // `--model` is a diagnosis override: it lets a dispatch run prove which model
   // id the configured endpoint actually accepts without editing repository
-  // secrets. Precedence: explicit flag > ANALYZER_MODEL > built-in default.
+  // secrets. Precedence: explicit flag > ANALYZER_MODEL > no model at all.
+  //
+  // There is deliberately NO built-in model default (2026-12-11): the retired
+  // `hy4-flash-free` default turned a missing configuration into a real-looking
+  // request and hid the fact that nobody had chosen a model. An empty value
+  // now lands in the explicit `not_configured` branch below.
   const modelOverride = typeof arg('--model') === 'string' ? arg('--model').trim() : '';
   const model = modelOverride
-    || (typeof env?.ANALYZER_MODEL === 'string' && env.ANALYZER_MODEL.trim())
-    || 'hy4-flash-free';
+    || (typeof env?.ANALYZER_MODEL === 'string' ? env.ANALYZER_MODEL.trim() : '');
 
   if (dryRun) {
     const analyzerRun = buildAnalyzerRun({ skippedReason: 'dry_run', executedAt: stamp() });
@@ -1070,10 +1088,17 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   }
   // Missing config is a hard degraded run: no network attempt, explicit reason,
   // and a non-zero exit so no caller can mistake the artifact for a real run.
-  if (!baseUrl || !apiKey) {
+  // A missing MODEL counts as missing config: without one there is no request
+  // worth sending, and guessing a default is what produced silent green runs.
+  if (!baseUrl || !apiKey || !model) {
     const analyzerRun = buildAnalyzerRun({ skippedReason: 'not_configured', executedAt: stamp() });
     await writeArtifact({ analyzerRun });
-    stderr('[analyze] free model is not configured (ANALYZER_BASE_URL / ANALYZER_API_KEY); refusing to emit a model-backed analysis (llmExecuted=false skippedReason=not_configured)');
+    const missing = [
+      baseUrl ? null : 'ANALYZER_BASE_URL',
+      apiKey ? null : 'ANALYZER_API_KEY',
+      model ? null : 'ANALYZER_MODEL (or --model)',
+    ].filter(Boolean).join(' / ');
+    stderr(`[analyze] free model is not configured (missing ${missing}); refusing to emit a model-backed analysis (llmExecuted=false skippedReason=not_configured)`);
     return 1;
   }
   const executedAt = stamp();

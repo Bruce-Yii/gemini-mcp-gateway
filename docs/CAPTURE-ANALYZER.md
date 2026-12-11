@@ -150,15 +150,52 @@ R2 原始 envelope
 
 ## 7. 自动化落点
 
+> **2026-12-11 变更：定时触发已停用。** `capture-daily.yml` 不再有 `schedule:`
+> （cron），只有手动 `workflow_dispatch`。原因见 §7.1。
+
 - `scripts/capture-digest.mjs`：确定性聚合（已实现）；
-- `scripts/analyze-captures.mjs`：读 digest + 抽样 envelope，调免费模型，校验输出（已实现）；\n- `.github/workflows/capture-daily.yml`：每日跑 digest + analyzer，scorecard 提交到 `docs/eval/`，原始 artifact 保留 14 天。
-- GitHub Actions：每天/每周跑 digest + analyzer，scorecard 进主仓库；issue 由人确认后开；
-- 免费模型只配 `ANALYZER_BASE_URL`、`ANALYZER_MODEL`、`ANALYZER_API_KEY`，不接触 R2 写权限。
+- `scripts/analyze-captures.mjs`：读 digest + 抽样 envelope，调分析器模型，校验输出（已实现）；\n- `.github/workflows/capture-daily.yml`：**手动触发**跑 digest + analyzer，scorecard 提交到 `docs/eval/`，原始 artifact 保留 14 天。
+- GitHub Actions：不再定时跑；由用户 / lead 手动 dispatch 触发；issue 由人确认后开；
+- 分析器模型只配 `ANALYZER_BASE_URL`、`ANALYZER_MODEL`、`ANALYZER_API_KEY`，不接触 R2 写权限。
+- **没有内置默认模型**：`ANALYZER_MODEL` 缺失（或为空白）时脚本写
+  `analyzerRun.llmExecuted=false` + `skippedReason=not_configured` 并**退出码 1**，
+  不发送任何请求。这是为了防止“没配置”被当成“跑过了”。
+
+### 7.1 为什么停掉定时（2026-12-11 用户拍板）
+
+用户原话：“你现在不用HY四了，以后仓库里面不需要制动了，我会主动找你。”
+
+已核实的失败链（不要重复调查）：
+
+1. `ANALYZER_MODEL` secret 指向 `hy4-flash-free`，该模型已被移出 OpenCode **Go**
+   目录（Go 37 个模型无它；Console 117 个有它）→ HTTP 400；
+2. 换成仍可用的 `hy4-flash` 实测 → HTTP **429**（Go 月额度已用尽）；
+3. 历史 6 次 `success` 全是 `dataStatus=EMPTY_WINDOW` + `llmExecuted=false` 的**假绿**，
+   从未真正调用过模型。
+
+结论：定时跑只会继续产误导性绿点，收益为零。cron 以注释形式保留在 workflow 里
+（含恢复方法），恢复前必须先确认一个用户认可的模型 id。
+
+### 7.2 手动触发
+
+```bash
+# 短窗分析（最常用；lead 主动发起）
+gh workflow run capture-daily.yml -f last_minutes=60
+# 指定构建/客户端
+gh workflow run capture-daily.yml -f last_minutes=60 -f commit=<build> -f platform=gemini
+# 顺带跑周报
+gh workflow run capture-daily.yml -f run_weekly=true
+# 诊断：临时指定模型 id（不改 secret）
+gh workflow run capture-daily.yml -f analyzer_model=<model-id>
+```
 
 ## 8. 首次真实运行（2026-11-22）
 
+> 历史记录，原样保留。其中使用的 `hy4-flash-free` 已于 2026-12-11 停用，
+> 仅作为当时事实，**不是**当前推荐配置。
+
 - 输入：11 条 MCP POST 请求、4 条成功 execute 样本、p95 6228ms、0 个错误簇；
-- 模型：`hy4-flash-free`（`x-opencode-session` 必填）；
+- 模型：`hy4-flash-free`（`x-opencode-session` 必填；该模型已退役，见 §7.1）；
 - 输出：2 条 P2 issue（validator 通过）：
   1. 工具结果形状不统一，样本里反复 `unwrap`/字段兜底；
   2. 长链 `execute_read` 拉高 p95，缺分步耗时/批量 helper。

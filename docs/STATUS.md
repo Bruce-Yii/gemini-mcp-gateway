@@ -9,7 +9,7 @@
 |---|---|---|
 | **生产部署** | `a7d259b`（`dpl_Eqv7fkWzzARNYZzNmQECzMXR5SLX`，`buildHash: 556fd3b5…`，`READY`） | `vercel__list_deployments` 实查 `meta.githubCommitSha = a7d259be…` |
 | **线上 5 大上游** | **5/5 `observed`（合计 289 tools）**：Figma 51 / GitHub 42 / Linear 66 / Notion 53 / Vercel 77 | `a7d259b` 现场 `codemode.services()` + `notion__notion_get_self` + `linear__list_teams` + `linear__list_issues` 均真通 |
-| **自动化评测 & CI** | **1,775 tests / 1,769 pass / 0 fail / 6 todo**；`check-module-boundaries` 0 违规；`check-eval-closure` 2/2 PASS；`capture-daily` 连续 `success` | `main` 集成 CI 与 `capture-daily` run `46773913380` |
+| **自动化评测 & CI** | 测试数字以 lead 最近一次实跑为准；`check-module-boundaries` 0 违规；`check-eval-closure` 2/2 PASS。**`capture-daily` 定时 cron 已停用（2026-12-11），只保留手动 dispatch**；此前的 `success` 已核实为 `EMPTY_WINDOW`+`llmExecuted=false` 假绿，不能当绿灯 | 手动 dispatch 命令见 `AGENTS.md` §3.1.2 / `docs/CAPTURE-ANALYZER.md` §7.2 |
 | **6 天尺子校准实证** | 11-25→11-30 共 **736 请求 / 4 OuterErrors (0.54%) / 58 SubCallErrors (5.56%) / 936 SubCalls**，11-25 命中 12 次（含已知 7 次 Linear/Notion 报错） | `tests/meta-eval-subcalls.test.js`（真实脏包回归） |
 | **评测题库与候选池** | 4 批 67 道全规格直跑精题（`INDEX.json totalTasks=67`）+ `RUNNER.md`；`candidates.json` 待审清零（`pending=0 / promoted=1 / rejected=4`） | `docs/eval/suites/INDEX.json` & `candidates.json` |
 | **定位与原则** | **自用重度工程底座**（见 [RETROSPECTIVE-2026-11-25.md](RETROSPECTIVE-2026-11-25.md) 与 [AI-COLLAB-POSTMORTEM.md](eval/AI-COLLAB-POSTMORTEM.md)）；**工具层零审批原则**（仅保留公网入站防盗锁 `OAUTH_APPROVE_PASSPHRASE`） | Owner 拍板 + A/B 对照实测结论 |

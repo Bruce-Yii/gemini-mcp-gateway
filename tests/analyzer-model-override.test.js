@@ -170,7 +170,7 @@ test('--model overrides ANALYZER_MODEL and the artifact records the model actual
   }
 });
 
-test('without --model the ANALYZER_MODEL env still wins over the built-in default', async () => {
+test('without --model the ANALYZER_MODEL env is used (there is no built-in default model)', async () => {
   const dir = tempDir('analyzer-model-env-');
   try {
     const inputDir = join(dir, 'captures');
@@ -227,6 +227,100 @@ test('a retired-model 400 keeps llmExecuted=false and records the upstream messa
     assert.match(artifact.analyzerRun.errorMessage, /isn't included in OpenCode Go/);
     // A recorded message must never look like a successful run.
     assert.equal(artifact.analyzerRun.model, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * No built-in default model (2026-12-11: HY4 retired)
+ *
+ * The old default `hy4-flash-free` is gone from both `callAnalyzer` and
+ * `main()`. A missing model must stay an EXPLICIT not_configured degraded run
+ * with llmExecuted=false — never a request to the endpoint, and never a silent
+ * "green" artifact.
+ * ------------------------------------------------------------------ */
+
+test('callAnalyzer refuses to send a request when no model is configured', async () => {
+  let fetched = false;
+  const saved = process.env.ANALYZER_MODEL;
+  delete process.env.ANALYZER_MODEL;
+  try {
+    await assert.rejects(
+      () => callAnalyzer(MINIMAL_INPUT, {
+        baseUrl: 'http://fake.local/v1',
+        apiKey: 'test-key-not-real',
+        fetchImpl: async () => { fetched = true; throw new Error('must not fetch without a model'); },
+      }),
+      (error) => {
+        assert.equal(error instanceof AnalyzerCallError, true);
+        assert.equal(error.reason, 'not_configured');
+        return true;
+      },
+    );
+    assert.equal(fetched, false, 'no HTTP request may be attempted without a model');
+  } finally {
+    if (saved !== undefined) process.env.ANALYZER_MODEL = saved;
+  }
+});
+
+test('analyze: baseUrl+apiKey but NO model is not_configured, exits 1 and never calls the model', async () => {
+  const dir = tempDir('analyzer-no-model-');
+  try {
+    const inputDir = join(dir, 'captures');
+    mkdirSync(inputDir);
+    writeFileSync(join(inputDir, 'one.json'), JSON.stringify(captureEnvelope()));
+    const out = join(dir, 'out');
+    const err = [];
+    let fetched = false;
+    const code = await analyzeMain(['--dir', inputDir, '--out', out, '--date', '2026-12-11'], {
+      stdout: () => {},
+      stderr: (line) => err.push(String(line)),
+      env: {
+        ANALYZER_BASE_URL: 'http://fake.local/v1',
+        ANALYZER_API_KEY: 'test-key-not-real',
+        // ANALYZER_MODEL intentionally absent: there is no built-in default.
+      },
+      now: FIXED_NOW_DATE,
+      fetchImpl: async () => { fetched = true; throw new Error('must not fetch without a model'); },
+    });
+    assert.equal(code, 1, 'an unconfigured model is a hard degraded run');
+    assert.equal(fetched, false);
+    const artifact = JSON.parse(readFileSync(join(out, 'analyzer-output-2026-12-11.json'), 'utf8'));
+    assert.equal(artifact.analyzerRun.llmExecuted, false);
+    assert.equal(artifact.analyzerRun.skippedReason, 'not_configured');
+    assert.equal(artifact.analyzerRun.model, null);
+    assert.equal(artifact.validated, null);
+    // The operator must be told WHICH variable is missing.
+    assert.match(err.join('\n'), /ANALYZER_MODEL/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('analyze: a blank ANALYZER_MODEL is treated exactly like a missing one', async () => {
+  const dir = tempDir('analyzer-blank-model-');
+  try {
+    const inputDir = join(dir, 'captures');
+    mkdirSync(inputDir);
+    writeFileSync(join(inputDir, 'one.json'), JSON.stringify(captureEnvelope()));
+    const out = join(dir, 'out');
+    let fetched = false;
+    const code = await analyzeMain(['--dir', inputDir, '--out', out, '--date', '2026-12-11'], {
+      stdout: () => {},
+      stderr: () => {},
+      env: {
+        ANALYZER_BASE_URL: 'http://fake.local/v1',
+        ANALYZER_API_KEY: 'test-key-not-real',
+        ANALYZER_MODEL: '   ',
+      },
+      now: FIXED_NOW_DATE,
+      fetchImpl: async () => { fetched = true; throw new Error('must not fetch with a blank model'); },
+    });
+    assert.equal(code, 1);
+    assert.equal(fetched, false);
+    const artifact = JSON.parse(readFileSync(join(out, 'analyzer-output-2026-12-11.json'), 'utf8'));
+    assert.equal(artifact.analyzerRun.skippedReason, 'not_configured');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

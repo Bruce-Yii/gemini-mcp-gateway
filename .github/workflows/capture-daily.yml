@@ -1,13 +1,33 @@
 name: capture-daily
 
+# ---------------------------------------------------------------------------
+# 定时触发已停用（2026-12-11 用户拍板）。本 workflow 不再自动定时跑。
+# 唯一触发方式：手动 dispatch（用户 / lead 主动发起）。手动能力完整保留。
+#
+# 停用原因（已核实，不要重复调查）：
+#   1. ANALYZER_MODEL 指向的模型已被移出 OpenCode Go 目录（Go 37 个模型无它，
+#      Console 117 个有它）→ HTTP 400；
+#   2. 换成仍可用的 hy4 变体实测 → HTTP 429（Go 月额度已用尽）；
+#   3. 历史上 6 次 success 全是 dataStatus=EMPTY_WINDOW + llmExecuted=false 的
+#      **假绿**，从未真正调用过模型。定时跑只会继续产误导性的绿点；
+#   4. 用户明确不再使用 HY4 系列模型（替换模型由用户另行指定，本仓库不预设默认）。
+#
+# 恢复方法（只此一步）：
+#   1. 把 `on:` 里从 `# schedule:` 到最后一个 `#   - cron: '0 3 * * 1'` 这一段
+#      前面的 "# " 去掉（共 7 行；cron 原样保留，不改缩进、不另加 on: 键）；
+#   2. 确认 ANALYZER_MODEL secret 指向一个用户确认可用的模型 id。
+#      未配置时 analyzer 会以 skippedReason=not_configured 明确失败（退出码 1），
+#      不会退回任何内置默认模型，也不会静默假绿；
+#   3. 本文件内 `github.event.schedule` 的判定分支保持原样，无需改动。
+# ---------------------------------------------------------------------------
 on:
-  schedule:
-    # Hourly incremental pull: each run reads only ~1-1.5h of captures (~30-60
-    # envelopes), so no single 5-minute window can ever approach the Cloudflare
-    # REST limit (1200 req / 5 min). Small and frequent beats one big burst.
-    - cron: '7 * * * *'
-    - cron: '0 2 * * *' # daily full-day scorecard, 10:00 Asia/Singapore
-    - cron: '0 3 * * 1' # weekly review, 11:00 Asia/Singapore (previous 7 days)
+  # schedule:
+  #   # Hourly incremental pull: each run reads only ~1-1.5h of captures (~30-60
+  #   # envelopes), so no single 5-minute window can ever approach the Cloudflare
+  #   # REST limit (1200 req / 5 min). Small and frequent beats one big burst.
+  #   - cron: '7 * * * *'
+  #   - cron: '0 2 * * *' # daily full-day scorecard, 10:00 Asia/Singapore
+  #   - cron: '0 3 * * 1' # weekly review, 11:00 Asia/Singapore (previous 7 days)
   workflow_dispatch:
     inputs:
       last_minutes:
@@ -66,6 +86,9 @@ permissions:
 
 jobs:
   digest:
+    # The `github.event.schedule` branches are inert while `schedule:` above is
+    # commented out (the event can only be workflow_dispatch). They are kept
+    # verbatim so re-enabling the cron needs no job-level edit.
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 * * * *' || github.event.schedule == '0 2 * * *' || github.event.schedule == '0 3 * * 1'
     runs-on: ubuntu-latest
     steps:
