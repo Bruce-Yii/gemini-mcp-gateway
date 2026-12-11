@@ -756,6 +756,7 @@ export const ANALYZER_SKIP_REASONS = Object.freeze([
  */
 export function buildAnalyzerRun({
   llmExecuted = false, model = null, skippedReason = null, executedAt = null,
+  errorMessage = null,
 } = {}) {
   const executed = llmExecuted === true;
   const reason = typeof skippedReason === 'string' && skippedReason.trim()
@@ -765,11 +766,18 @@ export function buildAnalyzerRun({
   const at = typeof executedAt === 'string' && executedAt.trim()
     ? executedAt.trim()
     : new Date().toISOString();
+  // errorMessage is diagnosis-only: it never makes a failed run look like a
+  // real one, and it is omitted on success so existing artifacts and strict
+  // comparators keep the historical four-field shape.
+  const message = typeof errorMessage === "string" && errorMessage.trim()
+    ? errorMessage.trim().slice(0, 500)
+    : null;
   return {
     llmExecuted: executed,
     model: executed ? modelName : null,
     skippedReason: executed ? null : reason,
     executedAt: at,
+    ...(!executed && message ? { errorMessage: message } : {}),
   };
 }
 
@@ -1065,9 +1073,10 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     raw = await callAnalyzer(input, { baseUrl, apiKey, model, fetchImpl });
   } catch (error) {
     const reason = error instanceof AnalyzerCallError ? error.reason : 'call_failed';
-    const analyzerRun = buildAnalyzerRun({ skippedReason: reason, executedAt });
+    const message = String(error?.message ?? error);
+    const analyzerRun = buildAnalyzerRun({ skippedReason: reason, executedAt, errorMessage: message });
     await writeArtifact({ analyzerRun });
-    stderr(`[analyze] free model call failed (${reason}); degraded artifact written with llmExecuted=false: ${error?.message ?? String(error)}`);
+    stderr(`[analyze] free model call failed (${reason}); degraded artifact written with llmExecuted=false: ${message}`);
     return 1;
   }
   const analyzerRun = buildAnalyzerRun({ llmExecuted: true, model, executedAt });
