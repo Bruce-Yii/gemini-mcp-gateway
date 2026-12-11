@@ -196,6 +196,8 @@ L4 人工在线反馈           用户真实窗口，发现新维度
 
 - **外部限流事实**：R2 REST API 是**账户级** 1,200 req / 5 min（[官方 limits](https://developers.cloudflare.com/r2/platform/limits/)）。
 - **问题**：分页修复后 `capture-daily` 能取全量，但 weekly-review 每次手动 dispatch 都重扫 7 天 raw envelope，会打满配额触发 429。
+- **2026-12-11 后续**：`capture-daily` 的 cron **已停用**（分析器模型退役 + Go 额度耗尽 + 历史假绿），
+  只保留手动 dispatch。见 [CAPTURE-ANALYZER.md §7.1](CAPTURE-ANALYZER.md) 与 `AGENTS.md` §3.1.2。
 - **已观测**：修复分支真实重跑 last 180m，请求数 **2 → 34**（gemini 17 / chatgpt 10 / unknown 7）；同 run 的 weekly-review 在 R2 GET 上仍 429，run conclusion=failure——**digest/analyzer 数据已产出，不是数据丢失**，需冷却后重跑。
 - **现行约束（代码态）**：
   1. 日常分析只用**短窗**（`--last-minutes`），不默认拉 7 天；

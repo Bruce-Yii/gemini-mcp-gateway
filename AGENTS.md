@@ -6,7 +6,7 @@
 
 本文件只写本项目特有、且与工作区根 `AGENTS.md` 不同的规则；通用规则以根文件为准。
 
-最后更新：2026-11-25（Asia/Singapore）
+最后更新：2026-12-11（Asia/Singapore）
 
 ---
 
@@ -153,7 +153,8 @@ node scripts/run-active-closure.mjs \
    - 校验失败（退出码 2）先补字段，**不得跳过**；`requestId` 没有就写 `unknown`，不编造。
 2. **拉同窗口被动**：
    - 本地有 R2：`node scripts/analyze-captures.mjs --last-minutes 60 --commit <build> [--platform <p>] --dry-run --out work/analyzer`；
-   - 本地没有 R2（当前常态）：`gh workflow run capture-daily.yml -f last_minutes=60 -f commit=<build>`，
+   - 本地没有 R2（当前常态）：**手动**触发（本仓库已停用定时 cron，见 §3.1.2）
+     `gh workflow run capture-daily.yml -f last_minutes=60 -f commit=<build>`，
      完成后 `gh run download <run-id> -n capture-digest -D work/run-<run-id>`。
 3. **同窗对照**：
    `node scripts/compare-active-passive.mjs --active docs/eval/active-eval-<date>.json --passive work/run-<run-id>/analyzer/analyzer-output-*.json --out docs/eval/active-passive-<date>.json --json`
@@ -166,6 +167,32 @@ node scripts/run-active-closure.mjs \
    否则写 `NOT_ENOUGH` + 原因，不更新 baseline/不宣称修复。
 
 禁止：只写“已记录/已分析”就结束；编造 requestId；跨构建硬比；把免费模型输出当结论；未复验就写“修好”。
+
+### 3.1.2 定时自动化已停用（2026-12-11 用户拍板）
+
+**用户原话**：“你现在不用HY四了，以后仓库里面不需要制动了，我会主动找你。”
+
+- `.github/workflows/capture-daily.yml` 的 `schedule:`（cron）触发**已停用**；
+  三个 cron 原样保留为注释（含恢复方法），不删掉让人以后找不回来。
+- **手动 `workflow_dispatch` 能力完整保留**，这是现在唯一的触发方式；
+  由用户 / lead 主动发起，不自行定时跑。
+- 停用原因（已核实，不要重复调查）：
+  1. `ANALYZER_MODEL` secret 指向的 `hy4-flash-free` 已被移出 OpenCode **Go** 目录
+     （Go 37 个模型无它；Console 117 个有它）→ HTTP 400；
+  2. 改用仍可用的 `hy4-flash` 实测 → HTTP **429**（Go 月额度已用尽）；
+  3. 历史 6 次 `success` 全是 `dataStatus=EMPTY_WINDOW` + `llmExecuted=false` 的**假绿**，
+     从未真正调用过模型。定时跑只会继续产误导性的绿点。
+- **HY4 系列不再使用**：不要把默认模型改成别的 hy4 变体。
+  `scripts/analyze-captures.mjs` 与 `scripts/classify-projects.mjs` 已**移除内置默认模型**；
+  缺 `ANALYZER_MODEL` / `LABELER_MODEL` 时走 `skippedReason=not_configured` 且退出码 1，
+  不发送任何请求，也不会静默假绿。
+- `l1-smoke.yml` 的 cron **本次未动**（用户指令针对“仓库里的自动定时跑”，
+  且它 fake 模式离线、real 模式另需凭据）；若要一并停用需用户明确点头。
+  已知耦合：real 模式 spawn 的 `explore/run-explore.mjs` 仍以 `hy4-flash-free`
+  为 `EXPLORE_MODEL` 默认值（未显式配置时使用），HY4 退役后该路径会失败；
+  换模型前 real 模式不要当回归证据。
+
+禁止：重新打开 cron 或新增定时触发而不经用户明确同意；把“手动能跑”写成“自动化正常”。
 
 ### 3.2 公共层 vs 平台隔离层 — 跨客户端防串伤规则（`[云端总控]` M4-C 定型）
 

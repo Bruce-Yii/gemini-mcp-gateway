@@ -24,7 +24,9 @@
  *
  * Env (parallel to ANALYZER_* in analyze-captures.mjs, independent of it):
  *   LABELER_BASE_URL  OpenAI-compatible chat completions base URL (required for live)
- *   LABELER_MODEL     default: hy4-flash-free
+ *   LABELER_MODEL     model id (required for live; there is NO built-in default —
+ *                     the old `hy4-flash-free` default was a retired model id and
+ *                     made an unconfigured run look configured)
  *   LABELER_API_KEY   optional bearer token
  *
  * Dry-run / fixture mode never calls fetch and is the only mode used by tests.
@@ -254,10 +256,19 @@ function labelerEndpoint(base) {
  */
 export async function callProjectLabeler(input, options = {}) {
   const base = options.baseUrl ?? process.env.LABELER_BASE_URL ?? '';
-  const model = options.model ?? process.env.LABELER_MODEL ?? 'hy4-flash-free';
+  // No built-in model default (2026-12-11, same reason as analyze-captures):
+  // the retired `hy4-flash-free` default hid the fact that no model had been
+  // chosen. Live mode requires an explicit LABELER_MODEL / options.model.
+  const model = options.model ?? process.env.LABELER_MODEL ?? '';
   const apiKey = options.apiKey ?? process.env.LABELER_API_KEY ?? '';
   const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(labelerEndpoint(base), {
+  // Base URL is validated first so an unconfigured endpoint keeps its own error.
+  const endpoint = labelerEndpoint(base);
+  const modelName = typeof model === 'string' ? model.trim() : '';
+  if (!modelName) {
+    throw new Error('LABELER_MODEL is required for a live model call (no built-in default model)');
+  }
+  const response = await fetchImpl(endpoint, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -265,7 +276,7 @@ export async function callProjectLabeler(input, options = {}) {
       'x-opencode-session': randomUUID(),
     },
     body: JSON.stringify({
-      model,
+      model: modelName,
       temperature: 0,
       max_tokens: 4000,
       reasoning_effort: 'none',

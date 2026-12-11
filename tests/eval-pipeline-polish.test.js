@@ -113,3 +113,25 @@ test('CI workflow treats EMPTY_WINDOW as a clean outcome and exposes closure inp
   assert.doesNotMatch(workflow, /Reject EMPTY_WINDOW \(manual runs fail, scheduled runs warn\)/);
 });
 
+test('capture-daily has NO scheduled trigger (manual dispatch only) and keeps the cron documented for restore', () => {
+  const workflow = readFileSync('.github/workflows/capture-daily.yml', 'utf8');
+  // No live `schedule:` key may survive: a bare "schedule:" line would still
+  // register a (broken/empty) scheduled trigger on GitHub.
+  const liveSchedule = workflow.split('\n').filter((line) => /^\s{0,2}schedule:\s*$/.test(line));
+  assert.deepEqual(liveSchedule, [], 'a live schedule: key must not remain in the workflow');
+  // Commented-out crons are kept so re-enabling needs no archaeology.
+  for (const cron of ['7 * * * *', '0 2 * * *', '0 3 * * 1']) {
+    assert.match(workflow, new RegExp(`^\\s*#\\s*- cron: '${cron.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`, 'm'));
+  }
+  // Manual dispatch keeps every input the operators rely on.
+  assert.match(workflow, /workflow_dispatch:/);
+  for (const input of ['last_minutes:', 'platform:', 'commit:', 'closure_records:', 'analyzer_model:']) {
+    assert.ok(workflow.includes(input), `manual dispatch input missing: ${input}`);
+  }
+  // The disable reason must be recorded in-file (quota + false-green), not just in docs.
+  assert.match(workflow, /定时触发已停用/);
+  assert.match(workflow, /429/);
+  assert.match(workflow, /假绿/);
+  assert.match(workflow, /恢复方法/);
+});
+

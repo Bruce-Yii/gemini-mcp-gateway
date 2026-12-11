@@ -44,7 +44,8 @@ node scripts/analyze-captures.mjs --last-minutes 60 --commit <build> \
   --platform gemini --eval-mode active --dry-run --out work/analyzer
 ```
 
-本地没有 R2/ANALYZER 凭据（当前开发窗口常态）：走既有 workflow（#21）：
+本地没有 R2/ANALYZER 凭据（当前开发窗口常态）：走既有 workflow（#21，**手动触发**——
+本仓库已于 2026-12-11 停用 `capture-daily` 的 cron，见 `AGENTS.md` §3.1.2）：
 
 ```bash
 gh workflow run capture-daily.yml -f last_minutes=60 -f commit=<build>
@@ -57,7 +58,7 @@ gh run download <run-id> -n capture-digest -D work/run-<run-id>
 - `input.connectFailures`：`upstream_connect{ok:false}` 的确定性聚合；
 - `input.serviceState`：`codemode.services()` 的 offline/stale/needsReauth 快照。
 
-`EMPTY_WINDOW` **不是通过**，是“过滤窗口内没有数据”，必须写 `NOT_ENOUGH`。workflow 对 `workflow_dispatch` 的空窗口直接失败，scheduled 只告警；analyzer 遇到空窗口不调用模型。
+`EMPTY_WINDOW` **不是通过**，是“过滤窗口内没有数据”，必须写 `NOT_ENOUGH`。analyzer 遇到空窗口不调用模型；`capture-daily` 的 cron 已停用（2026-12-11），现在只有手动 dispatch 一种触发方式。
 
 ### 2.1 analyzer-input 成功态字段（PR #28，main `cd23fdc`，未部署）
 

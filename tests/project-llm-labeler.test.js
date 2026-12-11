@@ -361,17 +361,36 @@ test('callProjectLabeler uses injected fetchImpl, extracts fenced JSON, never re
 
 test('callProjectLabeler rejects non-OK responses and missing JSON without throwing away advisory flags', async () => {
   const input = buildLabelerInput([NO_REPO_WINDOW]);
+  const model = 'test-model';
   await assert.rejects(() => callProjectLabeler(input, {
     baseUrl: 'https://example.invalid/v1',
+    model,
     fetchImpl: async () => ({ ok: false, status: 429, text: async () => 'rate limited' }),
   }), /labeler HTTP 429/);
   await assert.rejects(() => callProjectLabeler(input, {
     baseUrl: 'https://example.invalid/v1',
+    model,
     fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'no json here' } }] }) }),
   }), /returned no JSON/);
   await assert.rejects(() => callProjectLabeler(input, {
     fetchImpl: async () => { throw new Error('must not happen'); },
   }), /LABELER_BASE_URL is required/);
+});
+
+test('callProjectLabeler refuses a live call without an explicit model (no built-in default)', async () => {
+  const input = buildLabelerInput([NO_REPO_WINDOW]);
+  let fetched = false;
+  const savedModel = process.env.LABELER_MODEL;
+  delete process.env.LABELER_MODEL;
+  try {
+    await assert.rejects(() => callProjectLabeler(input, {
+      baseUrl: 'https://example.invalid/v1',
+      fetchImpl: async () => { fetched = true; throw new Error('must not fetch without a model'); },
+    }), /LABELER_MODEL is required/);
+    assert.equal(fetched, false, 'no request may be sent without a configured model');
+  } finally {
+    if (savedModel !== undefined) process.env.LABELER_MODEL = savedModel;
+  }
 });
 
 // ---------------------------------------------------------------------------

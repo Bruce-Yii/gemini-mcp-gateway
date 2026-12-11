@@ -290,11 +290,17 @@
 
 ### 当前可用模型
 
+> **2026-12-11 用户拍板：不再使用 HY4 系列。**
+> 仓库里不再有内置默认模型；`ANALYZER_MODEL` / `LABELER_MODEL` / `EXPLORE_MODEL`
+> 必须显式指定，缺失时 analyzer/labeler 走 `not_configured` 明确失败（不静默假绿）。
+> `capture-daily` 的定时 cron 也已停用，只保留手动 dispatch（见 `AGENTS.md` §3.1.2）。
+> 模型由 lead / 用户按需指定；下面旧的默认值仅作历史记录。
+
 - 子代理默认可用：
   - provider：`opencode-go-openai-key2`
-  - model：`hy4-flash-free`
+  - model：`hy4-flash-free`（**已退役，不要再用**；见上）
 - 如果模型不可用/限流，换其他可用模型；不要让整个任务卡死。
-- 免费模型输出仍只是假设，必须复核。
+- 模型输出仍只是假设，必须复核。
 
 ### 部署
 

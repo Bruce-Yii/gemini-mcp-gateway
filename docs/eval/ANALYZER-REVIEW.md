@@ -14,7 +14,11 @@
 
 ## 周审流程（weekly-YYYY-WW.md）
 
-1. `.github/workflows/capture-daily.yml` 每周一 `0 3 * * 1`（UTC 16:00）跑过去 7 天：
+> **2026-12-11：定时触发已停用。** 下面的 cron（`0 3 * * 1`）不再自动跑，
+> 周审改为**手动** `gh workflow run capture-daily.yml -f run_weekly=true`。
+> 停用原因见 [CAPTURE-ANALYZER.md §7.1](../CAPTURE-ANALYZER.md)。
+
+1. 手动 dispatch `run_weekly=true` 时，过去 7 天：
    `capture-digest --since --days 7` → `analyze-captures --since --days 7 --dry-run`。
    `--dry-run` 不调用模型；周报是**确定性聚类候选**，不是 validator 通过的 issue。
 2. 渲染 `docs/eval/weekly-YYYY-WW.md`：只列候选、severity/category 占位、最多 5 个证据 `requestId`、
