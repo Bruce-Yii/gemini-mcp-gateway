@@ -60,6 +60,8 @@
 
 | 2026-12-11 21:50 | `2ef473824d9384750d7fbe6da467c3f25a898e81` | CLI（手动，`vercel --prod --meta githubCommitSha=<sha> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`） | PR #74：停用 `capture-daily` 的 cron 定时触发（保留手动 dispatch），移除已退役的 `hy4-flash-free` 内置默认模型（缺配置时 `not_configured` + 退出码 1，不发请求、不假绿） | READY | `deploymentId=dpl_GDJjVtNthvCqdqNe1dyuJLu7B2B6`；healthz `commit=2ef4738…`；5 上游全部挂载；lead 9 项独立检查全过 |
 
+| 2026-12-13 07:20 | `26bb2608db49360496395561264797b5eee88276` | CLI（手动） | PR #75：**修复 12-01~12-13 的生产故障** —— 移除可选 `search.queries` 上的 `minItems: 1`（可选属性带 minItems 使 Gemini 判定整个工具面非法，三个工具全部 `not-found`） | READY | `deploymentId=dpl_4kHxj7eFhXPt3naNXkW9G7symMjp`；healthz `commit=26bb260…`；`tools/list` 18,040 字节、不含 minItems；新增"任一可选属性不得声明 minItems"通用护栏 |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
