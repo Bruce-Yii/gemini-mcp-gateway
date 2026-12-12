@@ -2340,9 +2340,14 @@ export function createCodeModeTools(upstreamManager, options = {}) {
         // single-query callers are 100% backward compatible; when both are given
         // the effective set is [query, ...queries], de-duplicated and capped at 4.
         queries: {
+          // NO minItems here. `queries` is OPTIONAL, and a minItems on an
+          // optional property makes Gemini reject the ENTIRE tool face — all
+          // three tools came back `not-found` from 2026-12-01 to 12-13 because
+          // of exactly this. The 1..MAX bound is enforced at runtime by
+          // normalizeSearchQueries() (trims, drops empties, de-dupes, caps), so
+          // removing the schema-level minimum changes no behaviour.
           type: 'array',
           items: { type: 'string' },
-          minItems: 1,
           maxItems: MAX_SEARCH_QUERIES,
           description: `Optional 1–${MAX_SEARCH_QUERIES} alternative phrasings, merged with \`query\` (de-duplicated by tool, first-query-first order). Ignored when query is select:<name>.`,
         },

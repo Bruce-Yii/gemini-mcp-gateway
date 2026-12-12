@@ -310,7 +310,11 @@ test('createCodeModeTools still returns exactly the same three tools', () => {
   assert.equal(tools.length, 3);
   assert.deepEqual(tools.map((t) => t.name), ['search', 'execute_read', 'execute']);
 
-  // schemas untouched apart from the additive optional `queries` (BC-014)
+  // schemas untouched apart from the additive optional `queries` (BC-014).
+  // NOTE: `queries` must NOT declare `minItems`. It is an OPTIONAL property, and
+  // a minItems there made Gemini reject the entire tool face — users got all
+  // three tools as `not-found` from 2026-12-01 to 12-13. The 1..MAX bound is
+  // enforced at runtime by normalizeSearchQueries(), not in the schema.
   assert.deepEqual(tools[0].inputSchema, {
     type: 'object',
     properties: {
@@ -318,7 +322,6 @@ test('createCodeModeTools still returns exactly the same three tools', () => {
       queries: {
         type: 'array',
         items: { type: 'string' },
-        minItems: 1,
         maxItems: 4,
         description: 'Optional 1–4 alternative phrasings, merged with `query` (de-duplicated by tool, first-query-first order). Ignored when query is select:<name>.',
       },
