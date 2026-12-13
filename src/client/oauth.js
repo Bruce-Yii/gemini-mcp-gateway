@@ -21,7 +21,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashSecret } from '../shared/store.js';
 
-const MAX_BODY_BYTES = 1024 * 1024;
+// OAuth request-body cap. Raised from 1 MiB to 5 MiB (2026-12-13) to match the
+// gateway's JSON-RPC cap: tokens/codes are tiny, but the same parser also reads
+// consent submissions and must not reject a legitimate body the gateway accepts.
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 
