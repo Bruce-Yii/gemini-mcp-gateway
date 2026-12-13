@@ -62,7 +62,12 @@ const INSTRUCTIONS = [
   'Prefer the direct capabilities for routine work; use the fallback only for uncovered or unusual requests.',
 ].join(' ');
 
-const MAX_BODY_BYTES = 1024 * 1024;
+// Inbound JSON-RPC body cap. Raised from 1 MiB to 5 MiB (2026-12-13, owner
+// decision): a legitimate `execute` call can carry large file contents or a
+// multi-file patch, and 1 MiB rejected them outright. This is an INBOUND guard
+// only — the model-visible OUTPUT cap is DEFAULT_MAX_RESULT_CHARS below, which
+// is what actually keeps responses small.
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 // Result-size guard: a single upstream call can dump a huge blob (file content,
 // deployment logs) straight into the model's context. Cap each text block and
 // tell the model how to get more. Keep the MCP content structure intact.
