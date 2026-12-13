@@ -62,6 +62,8 @@
 
 | 2026-12-13 07:20 | `26bb2608db49360496395561264797b5eee88276` | CLI（手动） | PR #75：**修复 12-01~12-13 的生产故障** —— 移除可选 `search.queries` 上的 `minItems: 1`（可选属性带 minItems 使 Gemini 判定整个工具面非法，三个工具全部 `not-found`） | READY | `deploymentId=dpl_4kHxj7eFhXPt3naNXkW9G7symMjp`；healthz `commit=26bb260…`；`tools/list` 18,040 字节、不含 minItems；新增"任一可选属性不得声明 minItems"通用护栏 |
 
+| 2026-12-13 09:00 | `5322eb8d571dab3a33f16f4d07a7447e1f5e53a9` | CLI（手动） | PR #76：入站请求体上限 1 MiB → 5 MiB（owner 指定）；`server.js` 与 `oauth.js` 两处同步；输出预算 20,000 字符**未动**（有测试钉死两者独立） | READY | `deploymentId=dpl_FmuabQSgRhpzFFnFK1PKJEcws9FQ`；healthz `commit=5322eb8…`；实测 12-11~13 共 55 次 tools/call 最大请求体 4,246 字节、最大响应 56,945 字节，从未触及旧 1 MiB，本次为容量预留 |
+
 ## 规则
 
 - 每次部署前过 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 检查；
