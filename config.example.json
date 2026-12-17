@@ -345,6 +345,22 @@
         "open_figma_mcp_app_in_thread",
         "get_profile_for_chatgpt"
       ]
+    },
+    {
+      "name": "gdrive",
+      "transport": "http",
+      "url": "https://drivemcp.googleapis.com/mcp/v1",
+      "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+      "refreshUrl": "https://oauth2.googleapis.com/token",
+      "clientIdEnv": "GOOGLE_DRIVE_CLIENT_ID",
+      "clientSecretEnv": "GOOGLE_DRIVE_CLIENT_SECRET",
+      "resource": "https://drivemcp.googleapis.com/mcp/v1",
+      "oauthScopes": [
+        "https://www.googleapis.com/auth/drive",
+        "offline_access"
+      ],
+      "allowTools": [],
+      "denyTools": []
     }
   ]
 }
