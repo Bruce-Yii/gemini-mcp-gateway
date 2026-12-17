@@ -194,7 +194,20 @@ export function createAppHandler(options = {}) {
     return mcpHandlerPromise;
   }
 
-  function unauthorized(res, resourceMetadataUrl, reason) {
+  /**
+ * Constant-time string compare for the static API key. Returns false on length
+ * mismatch (unavoidable) and otherwise compares every byte without early exit.
+ */
+function timingSafeEqualStr(a, b) {
+  const x = Buffer.from(String(a), 'utf8');
+  const y = Buffer.from(String(b), 'utf8');
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i += 1) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+function unauthorized(res, resourceMetadataUrl, reason) {
     const bodyError = reason === 'missing_token' ? 'invalid_request' : 'invalid_token';
     const description = `Bearer token ${reason}`;
     // OpenAI auth docs: ChatGPT only shows its OAuth linking UI when the tool
@@ -294,7 +307,19 @@ export function createAppHandler(options = {}) {
         error_description: 'token store is unavailable',
       });
     }
-    if (!record) return unauthorized(res, metadataUrl, 'invalid_token');
+    // Static API key path (DSH / scripts / CI). OFF unless GATEWAY_API_KEY is
+    // set. Checked only after a token-store miss so a real OAuth token always
+    // wins; constant-time compare, and no token record is ever created.
+    if (!record) {
+      const staticKey = String((options.env ?? process.env).GATEWAY_API_KEY ?? '');
+      if (staticKey && timingSafeEqualStr(token, staticKey)) {
+        req.__gatewayStaticKey = true;
+        const handler = await getMcpHandler();
+        await handler(req, res);
+        return;
+      }
+      return unauthorized(res, metadataUrl, 'invalid_token');
+    }
     if (Number(record.expiresAt) && Number(record.expiresAt) <= Date.now()) {
       return unauthorized(res, metadataUrl, 'expired_token');
     }
