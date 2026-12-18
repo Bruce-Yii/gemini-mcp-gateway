@@ -368,7 +368,8 @@
       "url": "https://devpost.com/mcp",
       "tokenEnv": "DEVPOST_MCP_TOKEN",
       "allowTools": [],
-      "denyTools": []
+      "denyTools": [],
+      "authMode": "static_bearer"
     }
   ]
 }
