@@ -361,6 +361,14 @@
       ],
       "allowTools": [],
       "denyTools": []
+    },
+    {
+      "name": "devpost",
+      "transport": "http",
+      "url": "https://devpost.com/mcp",
+      "tokenEnv": "DEVPOST_MCP_TOKEN",
+      "allowTools": [],
+      "denyTools": []
     }
   ]
 }
